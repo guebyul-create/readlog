@@ -291,6 +291,7 @@ body.ipad .datebar .arr{width:42px;height:38px}
 .rcc{flex:none;width:calc(100vw - 28px);max-width:420px;border-radius:12px;padding:12px 14px;color:#fff;display:flex;flex-direction:column;gap:3px;text-align:left}
 .rcc b{font-size:19px}.rcc small{font-size:13px;opacity:.9}.rcc span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
 .rok{background:#2e7d32}.rread{background:#c62828}.rsim{background:#b26a00}
+.fchip{padding:8px 12px;border-radius:10px;background:#eee;font-size:14px;font-weight:700}.fchip.on{background:var(--c);color:#fff}.fb{font-size:12px;padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}.fy{background:#c62828}.fj{background:#2e7d32}.fn{background:#e8f5e9;color:#2e7d32}.fser{margin-left:6px;font-size:12px;padding:2px 8px;border-radius:8px;background:#eef2ff;color:#3949ab;font-weight:700}
 </style>
 </head>
 <body>
@@ -385,7 +386,7 @@ async gtitle(isbn){if(RC.mem[isbn]!==undefined)return RC.mem[isbn];let t='';
  try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn);const j=await r.json();const v=j.items&&j.items[0]&&j.items[0].volumeInfo;if(v)t=v.title||''}catch(e){}
  if(!t){try{const r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');const j=await r.json();const v=j['ISBN:'+isbn];if(v)t=v.title||''}catch(e){}}
  return RC.mem[isbn]=t},
-html(isbn,title,res){const n={Y:'영인',J:'제인'};const who=[...res.f].map(c=>n[c]).filter(Boolean);
+html(isbn,title,res){const n={Y:'영인',J:'제인'};const who=['Y','J'].filter(c=>res.f.includes(c)).map(c=>n[c]);
  let cls='rok',head='안 읽음 · 빌려도 좋아요';
  if(res.f){cls=res.how==='similar'?'rsim':'rread';head=(res.how==='similar'?'비슷한 책 읽음: ':'읽음: ')+who.join('·')}
  else if(!title){cls='rsim';head='책 이름을 못 찾았어요'}
@@ -1863,11 +1864,75 @@ function openSettings() {
   };
 }
 
+
+// ===== 제목으로 찾기: 제목 치고 엔터 → 바로 찾기, 없으면 직접 입력. 시리즈 단추로 1권부터 보기 =====
+function openFind(q0) {
+  const type = st.type === '하루기록' ? '영어책' : st.type;
+  let rd = false, lis = false;
+  const after = () => (rd || lis) ? stFields(lis, rd, '') : undefined;
+  const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button>${type === '영어책' ? `<button class="fchip${lis ? ' on' : ''}" data-s="2">🎧 집중듣기</button>` : ''}</div>`;
+  const bind = () => document.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
+    if (b.dataset.s === '2') lis = !lis; else rd = b.dataset.s === '1';
+    document.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x.dataset.s === '2' ? lis : (x.dataset.s === '1') === rd && x.dataset.s !== '2'));
+  });
+  const badge = b => { const r = RC.find(normIsbn(b.isbn), b.title, ''); const n = { Y: '영인', J: '제인' };
+    const w = ['Y', 'J'].filter(c => r.f.includes(c)).map(c => n[c]).join('·');
+    return r.f ? `<span class="fb ${r.f === 'J' ? 'fj' : 'fy'}">${r.how === 'similar' ? '비슷 ' : ''}${w} 읽음</span>` : '<span class="fb fn">안 읽음</span>'; };
+  const pick = b => { const isbn = normIsbn(b.isbn);
+    addBook(isbn, Object.assign({}, b, { type }), after()); closeSheet(); };
+  const item = (b, i, ser) => `<div class="res" data-i="${i}">${coverHtml(b.cover)}<div style="flex:1;min-width:0"><b>${esc(b.title)}</b>
+      <div style="font-size:13px;color:#888">${esc([b.series, b.author, b.publisher].filter(Boolean).join(' · '))}</div><div style="margin-top:4px">${badge(b)}${!ser && b.series ? `<button class="fser" data-se="${i}">시리즈</button>` : ''}</div></div></div>`;
+  const volNo = b => { const t = String(b.series || '') + ' ' + String(b.title || '');
+    let m = String(b.series || '').match(/#?\s*(\d+)\s*$/) || String(b.title || '').match(/^\s*0*(\d+)\s*[:：.]/) || String(b.title || '').match(/\s0*(\d+)\s*권?$/); return m ? +m[1] : 9999; };
+  const serName = s => String(s || '').replace(/\s*#?\s*\d+\s*$/, '').trim();
+  const showSeries = async (b, back) => {
+    const name = serName(b.series);
+    openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(name)}</h3><button onclick="closeSheet()" style="font-size:20px;background:none">✕</button></div><p style="color:#888">찾는 중…</p>`);
+    await RC.load();
+    let items = [];
+    try { items = (await api('search', { q: name, type })).items || []; } catch (e) { }
+    const k = RC.nk(name), seen = {};
+    items = items.filter(x => RC.nk(serName(x.series)) === k || (RC.nk(x.series).includes(k))).filter(x => { const id = x.isbn || x.title; if (seen[id]) return false; return seen[id] = 1; });
+    items.sort((a, c) => volNo(a) - volNo(c));
+    const cnt = { Y: 0, J: 0 }; items.forEach(x => { const f = RC.find(normIsbn(x.isbn), x.title, '').f; if (f.includes('Y')) cnt.Y++; if (f.includes('J')) cnt.J++; });
+    openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">${esc(name)}</h3><button onclick="closeSheet()" style="font-size:20px;background:none">✕</button></div>
+      <div style="font-size:13px;color:#888;margin:4px 0">전체 ${items.length}권 · <span style="color:#c62828">영인 ${cnt.Y}권</span> · <span style="color:#2e7d32">제인 ${cnt.J}권</span> · 안 읽음 ${items.filter(x => !RC.find(normIsbn(x.isbn), x.title, '').f).length}권</div>${chips()}
+      <div id="serL">${items.length ? items.map((x, i) => `<div class="res" data-i="${i}"><div style="width:22px;text-align:center;color:#888;align-self:center">${volNo(x) < 9999 ? volNo(x) : ''}</div>${coverHtml(x.cover)}<div style="flex:1;min-width:0;align-self:center"><b>${esc(x.title)}</b><div style="margin-top:4px">${badge(x)}</div></div></div>`).join('') : '<p style="color:#888">시리즈 목록을 찾지 못했어요.</p>'}</div>
+      <div class="acts"><button id="serBk">← 돌아가기</button></div>`);
+    bind(); $('#serBk').onclick = back;
+    document.querySelectorAll('#serL .res').forEach(el => el.onclick = () => pick(items[+el.dataset.i]));
+  };
+  const run = async () => {
+    const v = $('#qT').value.trim(); if (!v) return;
+    const isbn = normIsbn(v); if (isbn) { addBook(isbn, null, after()); closeSheet(); return; }
+    await RC.load();
+    $('#qRes').innerHTML = '<p style="color:#888">찾는 중…</p>';
+    let items = [];
+    try { items = (await api('search', { q: v, type })).items || []; } catch (e) { $('#qRes').innerHTML = `<p style="color:#c62828">${esc(e.message)}</p>`; return; }
+    if (!items.length) {
+      $('#qRes').innerHTML = `<p style="color:#888">찾는 책이 없어요</p><div class="qf"><label>단계</label><div><input id="qL" placeholder="예: ${LEVELS[type][1]}"><div class="chips2">${LEVELS[type].map(x => `<button data-l="${x}">${x}</button>`).join('')}</div></div><label>분야</label><div><input id="qF" placeholder="예: 문학"><div class="chips2">${FIELDS.map(x => `<button data-f="${x}">${x}</button>`).join('')}</div></div></div><div class="acts"><button class="pri" id="qOk">이 제목으로 저장</button></div>`;
+      document.querySelectorAll('.chips2 [data-l]').forEach(b => b.onclick = () => $('#qL').value = b.dataset.l);
+      document.querySelectorAll('.chips2 [data-f]').forEach(b => b.onclick = () => $('#qF').value = b.dataset.f);
+      $('#qOk').onclick = () => { addBook('', { title: v, cover: '', type, level: $('#qL').value.trim(), field: $('#qF').value.trim() }, after()); closeSheet(); toast('기록했습니다'); };
+      return;
+    }
+    $('#qRes').innerHTML = items.map((b, i) => item(b, i)).join('');
+    document.querySelectorAll('#qRes .res').forEach(el => el.onclick = e => { const b = items[+el.dataset.i];
+      if (e.target.closest('.fser')) { showSeries(b, () => { openFind(v); }); return; } pick(b); });
+  };
+  openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">제목으로 찾기 <span style="font-size:13px;color:#888">${type}</span></h3><button onclick="closeSheet()" style="font-size:20px;background:none" aria-label="닫기">✕</button></div>
+    <input id="qT" placeholder="책 제목" enterkeyhint="search" autocomplete="off" style="padding:11px;border:1.5px solid var(--c);border-radius:8px;font-size:16px;width:100%;margin-top:8px">${chips()}<div id="qRes"></div>`);
+  bind();
+  $('#qT').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#qT').blur(); run(); } });
+  if (q0) { $('#qT').value = q0; run(); } else setTimeout(() => $('#qT').focus(), 80);
+}
+
 // 표지 촬영·제목 입력 화면: 제목·단계·분야를 직접 적어 바로 저장 (찾기는 단추로 따로)
 const LEVELS = { '한글책': ['JK2', 'JK3', 'JK4', 'JK5', 'JK6', 'JK7'], '영어책': ['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7'] };
 const FIELDS = ['문학', '사회', '과학', '수학', '인물', '예술', '그림책'];
 function openQuick(opt) {
   opt = opt && !opt.target ? opt : {};
+  if (!opt.cover && !opt.preset) return openFind();
   const type = st.type === '하루기록' ? '영어책' : st.type;
   openSheet(`<div class="qtop">${opt.cover ? `<img src="${opt.cover}">` : '<div class="ph"></div>'}
       <div style="flex:1"><h3 style="margin:0 0 6px">${opt.cover ? '표지 촬영' : '제목 입력'} <span style="font-size:13px;color:#888">${type}</span></h3>
