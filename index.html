@@ -288,6 +288,9 @@ body.ipad header .tabs button{padding:11px 0;font-size:16px}
 header .tabs button:not(.on){color:#888}
 body.ipad .gear{width:40px;height:40px}
 body.ipad .datebar .arr{width:42px;height:38px}
+.rcc{flex:none;width:calc(100vw - 28px);max-width:420px;border-radius:12px;padding:12px 14px;color:#fff;display:flex;flex-direction:column;gap:3px;text-align:left}
+.rcc b{font-size:19px}.rcc small{font-size:13px;opacity:.9}.rcc span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
+.rok{background:#2e7d32}.rread{background:#c62828}.rsim{background:#b26a00}
 </style>
 </head>
 <body>
@@ -295,7 +298,7 @@ body.ipad .datebar .arr{width:42px;height:38px}
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
     <div class="tabs"><button data-t="영어책" class="on">영어책</button><button data-t="한글책">한글책</button><button data-t="하루기록">포트폴리오</button></div>
-    <button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
+    <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">읽은책</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
     <button class="arr" id="btnPrev" aria-label="전날">‹</button>
@@ -369,6 +372,35 @@ function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ 
 function toast(m, ms = 1800) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('on'), ms); }
 function save() { LS.set('recs', st.recs); LS.set('times', st.times); LS.set('queue', st.queue); }
 
+const RC={d:null,mem:{},
+nk:s=>String(s||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,''),
+async load(){if(RC.d)return RC.d;try{const r=await fetch('readbooks.json',{cache:'no-cache'});RC.d=await r.json();try{localStorage.setItem('rcData',JSON.stringify(RC.d))}catch(e){}}catch(e){try{RC.d=JSON.parse(localStorage.getItem('rcData'))}catch(e2){}}return RC.d||(RC.d={t:{},i:{}})},
+find(isbn,title,extra){const d=RC.d||{t:{},i:{}};let f=(d.i[isbn]||'')+(extra||'');if(f)return{f:[...new Set(f)].join(''),how:'isbn'};
+ const T=String(title||'');const ks=[RC.nk(T),RC.nk(T.split(/[:(：]/)[0])];
+ for(const k of ks){if(k.length>=3&&d.t[k])return{f:d.t[k],how:'title'}}
+ const k0=ks[0];if(k0.length>=5){let g='';for(const k in d.t){if(k.length>=5&&(k0.includes(k)||k.includes(k0)))g+=d.t[k]}
+  if(g)return{f:[...new Set(g)].join(''),how:'similar'}}
+ return{f:'',how:''}},
+async gtitle(isbn){if(RC.mem[isbn]!==undefined)return RC.mem[isbn];let t='';
+ try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn);const j=await r.json();const v=j.items&&j.items[0]&&j.items[0].volumeInfo;if(v)t=v.title||''}catch(e){}
+ if(!t){try{const r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');const j=await r.json();const v=j['ISBN:'+isbn];if(v)t=v.title||''}catch(e){}}
+ return RC.mem[isbn]=t},
+html(isbn,title,res){const n={Y:'영인',J:'제인'};const who=[...res.f].map(c=>n[c]).filter(Boolean);
+ let cls='rok',head='안 읽음 · 빌려도 좋아요';
+ if(res.f){cls=res.how==='similar'?'rsim':'rread';head=(res.how==='similar'?'비슷한 책 읽음: ':'읽음: ')+who.join('·')}
+ else if(!title){cls='rsim';head='책 이름을 못 찾았어요'}
+ const miss=res.f&&res.f.length<2&&res.how!=='similar'?'<small>'+(res.f==='Y'?'제인':'영인')+'은 안 읽음</small>':'';
+ return '<div class="rcc '+cls+'"><b>'+head+'</b>'+miss+'<span>'+(title?String(title).replace(/[<>&]/g,''):'ISBN '+isbn)+'</span></div>'}
+};
+let checkMode=false;
+async function chkCode(isbn){scanCount++;$('#scanCnt').textContent=scanCount;
+ const w=document.createElement('div');w.innerHTML='<div class="rcc rsim"><b>찾는 중…</b><span>'+isbn+'</span></div>';const el=w.firstChild;$('#scanList').prepend(el);
+ await RC.load();const kid={영인:'Y',제인:'J'};
+ const extra=Object.values(st.recs).filter(r=>r.isbn===isbn&&!r._deleted&&r.status!=='읽는 중'&&kid[r.child]).map(r=>kid[r.child]).join('');
+ let t='';try{t=((await api('lookup',{isbn})).book||{}).title||''}catch(e){}
+ if(!t)t=await RC.gtitle(isbn);
+ if(!t){try{t=(((await api('search',{q:isbn})).items||[])[0]||{}).title||''}catch(e){}}
+ el.outerHTML=RC.html(isbn,t,RC.find(isbn,t,extra));$('#scanMsg').textContent='다음 책을 비춰 주세요'}
 // ===== ISBN =====
 function normIsbn(s) {
   s = String(s).replace(/[^0-9Xx]/g, '').toUpperCase();
@@ -678,7 +710,7 @@ function boost(img) {
 async function startScan() {
   try { makeDetector(); } catch (e) { return toast(e.message, 3000); }
   $('#scan').classList.add('on');
-  $('#scanWho').textContent = scanFor ? '문제집 바코드' : `${st.child} · ${st.date === today() ? '오늘' : st.date}`;
+  $('#scanWho').textContent = scanFor ? '문제집 바코드' : checkMode ? '읽은 책 확인' : `${st.child} · ${st.date === today() ? '오늘' : st.date}`;
   scanCount = 0; $('#scanCnt').textContent = '0'; $('#scanList').innerHTML = '';
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
@@ -721,6 +753,7 @@ function onCode(isbn) {
   if (isbn === lastCode && now - lastAt < 4000) return;
   lastCode = isbn; lastAt = now;
   if (scanFor) { const cb = scanFor; scanFor = null; beep(); stopScan(); cb(isbn); return; }
+  if (checkMode) { beep(); if (navigator.vibrate) navigator.vibrate(60); chkCode(isbn); return; }
   beep(); if (navigator.vibrate) navigator.vibrate(60);
   const box = $('#box'); box.classList.add('hit'); setTimeout(() => box.classList.remove('hit'), 400);
   const tmp = addBook(isbn);
@@ -737,6 +770,7 @@ function onCode(isbn) {
   $('#scanList').prepend(d);
 }
 function stopScan() {
+  checkMode = false;
   if (scanFor) { scanFor = null; $('#modal').classList.add('on'); }   // 문제집 바코드를 찍다가 닫으면 창으로 돌아감
   scanning = false;
   if (stream) stream.getTracks().forEach(t => t.stop());
@@ -1994,6 +2028,7 @@ $('#btnNext').onclick = () => moveDate(1);
 $('#btnToday').onclick = () => { st.date = today(); afterDate(); };
 $('.dmain').addEventListener('click', e => { const i = $('#recDate'); if (e.target === i) return; try { i.showPicker(); } catch (er) { i.focus(); i.click(); } });
 $('#btnScan').onclick = startScan;
+$('#btnChk').onclick = () => { checkMode = true; startScan(); };
 $('#btnDone').onclick = stopScan;
 $('#btnTorch').onclick = async () => {
   try { torchOn = !torchOn; await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { toast('손전등을 켤 수 없습니다'); }
