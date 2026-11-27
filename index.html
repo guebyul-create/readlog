@@ -329,10 +329,10 @@ body.ipad .datebar .arr{width:42px;height:38px}
 <main id="list"></main>
 
 <div class="bottom" id="bottom">
-  <button class="side" id="btnPhoto">표지 촬영</button>
+  <button class="side" id="btnPhoto" style="display:none">표지 촬영</button>
   <button class="scan" id="btnScan">바코드 스캔</button>
   <button class="side" id="btnType">제목 입력</button>
-  <button class="side rdb" id="btnRd">읽는 중</button>
+  <button class="side rdb" id="btnRd" style="display:none">읽는 중</button>
 </div>
 <input type="file" id="photo" accept="image/*" capture="environment" hidden>
 <input type="file" id="dayPics" accept="image/*" multiple hidden>
@@ -399,6 +399,13 @@ find(isbn,title,extra){const d=RC.d||{t:{},i:{}};let f=(d.i[isbn]||'')+(extra||'
  const k0=ks[0];if(k0.length>=5){let g='';for(const k in d.t){if(k.length>=5&&(k0.includes(k)||k.includes(k0)))g+=d.t[k]}
   if(g)return{f:[...new Set(g)].join(''),how:'similar'}}
  return{f:'',how:''}},
+async gsearch(q){const out=[];
+ try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?maxResults=12&q='+encodeURIComponent('intitle:'+q));const j=await r.json();
+  (j.items||[]).forEach(it=>{const v=it.volumeInfo||{};const id=(v.industryIdentifiers||[]).find(x=>x.type==='ISBN_13');if(!id||!v.title)return;
+   out.push({title:v.title+(v.subtitle?': '+v.subtitle:''),series:'',author:(v.authors||[]).join(', '),publisher:v.publisher||'',cover:((v.imageLinks||{}).thumbnail||'').replace('http:','https:'),isbn:id.identifier})})}catch(e){}
+ if(!out.length){try{const r=await fetch('https://openlibrary.org/search.json?limit=10&title='+encodeURIComponent(q));const j=await r.json();
+  (j.docs||[]).forEach(d=>{const i=(d.isbn||[]).find(x=>x.length===13);if(!i)return;out.push({title:d.title,series:'',author:(d.author_name||[]).join(', '),publisher:(d.publisher||[])[0]||'',cover:'https://covers.openlibrary.org/b/isbn/'+i+'-M.jpg',isbn:i})})}catch(e){}}
+ return out},
 async gtitle(isbn){if(RC.mem[isbn]!==undefined)return RC.mem[isbn];let t='';
  try{const r=await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:'+isbn);const j=await r.json();const v=j.items&&j.items[0]&&j.items[0].volumeInfo;if(v)t=v.title||''}catch(e){}
  if(!t){try{const r=await fetch('https://openlibrary.org/api/books?bibkeys=ISBN:'+isbn+'&format=json&jscmd=data');const j=await r.json();const v=j['ISBN:'+isbn];if(v)t=v.title||''}catch(e){}}
@@ -1926,7 +1933,7 @@ function openFind(q0) {
   const type = st.type === '하루기록' ? '영어책' : st.type;
   let rd = false;
   const after = () => rd ? stFields(false, true, '') : undefined;
-  const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button>${type === '영어책' ? '<button class="fchip" id="fLis">🎧 듣는 중</button>' : ''}</div>`;
+  const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button><button class="fchip" id="fLis">${type === '영어책' ? '🎧 집중듣기' : '📖 읽는 중'}</button></div>`;
   const bind = () => {
     document.querySelectorAll('.fchip[data-s]').forEach(b => b.onclick = () => {
       rd = b.dataset.s === '1';
@@ -1967,12 +1974,11 @@ function openFind(q0) {
     await RC.load();
     $('#qRes').innerHTML = '<p style="color:#888">찾는 중…</p>';
     let items = [];
-    try { items = (await api('search', { q: v, type })).items || []; } catch (e) { $('#qRes').innerHTML = `<p style="color:#c62828">${esc(e.message)}</p>`; return; }
+    try { items = (await api('search', { q: v, type })).items || []; } catch (e) { items = []; }
+    if (!items.length) items = await RC.gsearch(v);
     if (!items.length) {
-      $('#qRes').innerHTML = `<p style="color:#888">찾는 책이 없어요</p><div class="qf"><label>단계</label><div><input id="qL" placeholder="예: ${LEVELS[type][1]}"><div class="chips2">${LEVELS[type].map(x => `<button data-l="${x}">${x}</button>`).join('')}</div></div><label>분야</label><div><input id="qF" placeholder="예: 문학"><div class="chips2">${FIELDS.map(x => `<button data-f="${x}">${x}</button>`).join('')}</div></div></div><div class="acts"><button class="pri" id="qOk">이 제목으로 저장</button></div>`;
-      document.querySelectorAll('.chips2 [data-l]').forEach(b => b.onclick = () => $('#qL').value = b.dataset.l);
-      document.querySelectorAll('.chips2 [data-f]').forEach(b => b.onclick = () => $('#qF').value = b.dataset.f);
-      $('#qOk').onclick = () => { addBook('', { title: v, cover: '', type, level: $('#qL').value.trim(), field: $('#qF').value.trim() }, after()); closeSheet(); toast('기록했습니다'); };
+      $('#qRes').innerHTML = `<p style="color:#888">찾는 책이 없어요</p><div class="acts"><button class="pri" id="qCam">📷 표지 촬영</button></div>`;
+      $('#qCam').onclick = () => { window.pendTitle = v; closeSheet(); $('#btnPhoto').click(); };
       return;
     }
     $('#qRes').innerHTML = items.map((b, i) => item(b, i)).join('');
@@ -1980,9 +1986,16 @@ function openFind(q0) {
       if (e.target.closest('.fser')) { showSeries(b, () => { openFind(v); }); return; } pick(b); });
   };
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">제목으로 찾기 <span style="font-size:13px;color:#888">${type}</span></h3><button onclick="closeSheet()" style="font-size:20px;background:none" aria-label="닫기">✕</button></div>
-    <input id="qT" placeholder="책 제목" enterkeyhint="search" autocomplete="off" style="padding:11px;border:1.5px solid var(--c);border-radius:8px;font-size:16px;width:100%;margin-top:8px">${chips()}<div id="qRes"></div>`);
+    <form id="qForm" action="javascript:void(0)"><input id="qT" placeholder="책 제목" enterkeyhint="search" autocomplete="off" style="padding:11px;border:1.5px solid var(--c);border-radius:8px;font-size:16px;width:100%;margin-top:8px"></form>${chips()}<div id="qRes"></div>`);
   bind();
-  $('#qT').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#qT').blur(); run(); } });
+  let comp = false;
+  $('#qT').addEventListener('compositionstart', () => { comp = true; });
+  $('#qT').addEventListener('compositionend', () => { comp = false; });
+  $('#qForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const go = () => { run(); setTimeout(() => { if (!comp && $('#qT')) $('#qT').blur(); }, 250); };
+    if (comp) $('#qT').addEventListener('compositionend', () => setTimeout(go, 30), { once: true }); else go();
+  });
   if (q0) { $('#qT').value = q0; run(); } else setTimeout(() => $('#qT').focus(), 80);
 }
 
@@ -2006,6 +2019,7 @@ function openQuick(opt) {
     <div class="acts">${opt.cover ? '' : '<button id="qS">제목으로 찾기</button>'}<button onclick="closeSheet()">닫기</button><button class="pri" id="qOk">저장</button></div>
     <div id="qRes"></div>`);
   const T = $('#qT'), L = $('#qL'), F = $('#qF');
+  if (opt.cover && window.pendTitle) { T.value = window.pendTitle; window.pendTitle = ''; }
   setTimeout(() => T.focus(), 80);
   document.querySelectorAll('.chips2 [data-l]').forEach(b => b.onclick = () => L.value = b.dataset.l);
   document.querySelectorAll('.chips2 [data-f]').forEach(b => b.onclick = () => F.value = b.dataset.f);
@@ -2065,26 +2079,16 @@ function openReading() {
   const eng = rtype() === '영어책';
   const paint = () => {
     let list = readingList(); if (eng) list = list.filter(isListen);
-    const have = new Set(Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && r.type === '영어책').map(r => RC.nk(r.title)));
-    const cand = eng && RC.d && RC.d.L ? (RC.d.L[st.child === '영인' ? 'Y' : 'J'] || []).filter(t => !have.has(RC.nk(t))) : [];
-    openSheet(`<h3>${eng ? '🎧 이어 듣는 책' : '📖 읽는 중'} <span style="font-size:13px;color:#888">${esc(st.child)}</span></h3>
-      <div id="rdL">${list.length ? list.map(r => `<div class="rdr s" data-rd="${esc(r.id)}">${coverHtml(r.cover)}<span class="t">${esc(r.title)}</span><span class="pg">${pageOf(r) ? '~p.' + pageOf(r) : ''}</span><button class="x" data-rx="${esc(r.id)}" aria-label="목록에서 빼기">×</button></div>`).join('')
-        : '<p style="color:#888">없음</p>'}${cand.map((t, i) => `<div class="rdr s" data-cd="${i}"><span class="t">${esc(t)}</span><span class="pg" style="color:#888">집중듣기 목록</span></div>`).join('')}</div>
-      <div class="rbar">${eng ? '<button id="rdPast">＋ 지난 책</button>' : ''}<button id="rdNew">＋ 새 책</button><button onclick="closeSheet()">닫기</button></div>`);
+    openSheet(`<h3>${eng ? '🎧 집중듣기' : '📖 읽는 중'} <span style="font-size:13px;color:#888">${esc(st.child)}</span></h3>
+      <div id="rdL">${list.length ? list.map(r => `<div class="rdr s" data-rd="${esc(r.id)}">${coverHtml(r.cover)}<span class="t">${esc(r.title)}</span><span class="pg">읽는 중${pageOf(r) ? ' ~p.' + pageOf(r) : ''}</span><button class="x" data-rx="${esc(r.id)}" aria-label="목록에서 빼기">×</button></div>`).join('')
+        : '<p style="color:#888">없음</p>'}</div>
+      <div class="rbar"><button id="rdNew">＋ 새 책</button><button onclick="closeSheet()">닫기</button></div>`);
     document.querySelectorAll('#rdL [data-rd]').forEach(el => el.onclick = () => openContinue(st.recs[el.dataset.rd]));
     document.querySelectorAll('#rdL [data-rx]').forEach(el => el.onclick = e => {
       e.stopPropagation();
       const r = st.recs[el.dataset.rx]; if (!r) return;
       if (!confirm(`'${r.title}' 이어 ${eng ? '듣기' : '읽기'} 목록에서 뺄까요? (기록은 남아요)`)) return;
       dropFromReading(r); paint(); render();
-    });
-    if ($('#rdPast')) $('#rdPast').onclick = openPast;
-    document.querySelectorAll('#rdL [data-cd]').forEach(el => el.onclick = () => {
-      const t = cand[+el.dataset.cd];
-      openSheet(`<h3 style="margin:0 0 4px">${esc(t)}</h3><div style="font-size:13px;color:#888">집중듣기 목록</div><div class="row" style="gap:6px;margin-top:12px;font-size:18px;font-weight:700">~ p.<input id="cP" class="pgin" style="width:80px" type="number" inputmode="numeric" min="1"></div><div class="acts"><button onclick="openReading()">뒤로</button><button class="pri" id="cOk">저장</button></div>`);
-      setTimeout(() => { const e = $('#cP'); if (e) e.focus(); }, 80);
-      $('#cOk').onclick = () => { const p = +$('#cP').value || 0; if (!p) return toast('몇 쪽까지 들었는지 적어 주세요');
-        addBook('', { title: t, type: '영어책' }, stFields(true, true, withPage('', p, 0))); toast('이어 듣기에 추가했어요'); openReading(); };
     });
     $('#rdNew').onclick = () => { closeSheet(); openQuick({ preset: true }); };
   };
