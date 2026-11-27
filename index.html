@@ -288,6 +288,22 @@ body.ipad header .tabs button{padding:11px 0;font-size:16px}
 header .tabs button:not(.on){color:#888}
 body.ipad .gear{width:40px;height:40px}
 body.ipad .datebar .arr{width:42px;height:38px}
+
+/* 한 줄 유지·단순 */
+.trow{flex-wrap:nowrap;white-space:nowrap;padding:5px 10px;gap:2px}
+.trow .qs{gap:2px}.trow .qs button{padding:0 5px;white-space:nowrap}
+.ph2{white-space:nowrap}.ph2 .tools{flex-wrap:nowrap;gap:3px}.ph2 .tools button{width:34px}
+.rdr.s img,.rdr.s .ph{width:32px;height:44px}
+.rdr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:16px}
+.rdr .pg{white-space:nowrap}
+.rdr .x{flex:none;width:36px;height:36px;border-radius:8px;background:#f1f1f1;color:#c62828;font-size:22px;line-height:1}
+.rdr .d{flex:none;color:#999;font-size:13px;white-space:nowrap}
+.pk{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid #bbb;box-sizing:border-box}
+.pk.on{background:#2e7d32;border-color:#2e7d32}
+.rbar{display:flex;gap:8px;margin-top:12px}
+.rbar button{flex:1;white-space:nowrap;padding:12px 4px;font-size:15px;border-radius:10px;background:#f1f1f1}
+.rbar button.pri{background:var(--c);color:#fff}
+.lk{display:flex;align-items:center;gap:8px;margin:12px 0;white-space:nowrap;font-size:15px}
 .rcc{flex:none;width:calc(100vw - 28px);max-width:420px;border-radius:12px;padding:12px 14px;color:#fff;display:flex;flex-direction:column;gap:3px;text-align:left}
 .rcc b{font-size:19px}.rcc small{font-size:13px;opacity:.9}.rcc span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
 .rok{background:#2e7d32}.rread{background:#c62828}.rsim{background:#b26a00}
@@ -353,7 +369,8 @@ const LS = {
 const st = {
   url: LS.get('url', '') || 'https://script.google.com/macros/s/AKfycbxJu-ohdGAQn-OsGMueiFIsLbGfXkMmTmrcxu3ed8n1DXLSn9ozqohWHsun5HxM8EMehg/exec', pw: LS.get('pw', ''),
   child: LS.get('child', '영인'), type: LS.get('type', '영어책'),
-  date: today(), days: 7,
+  lock: LS.get('lock', '1') !== '0',
+  date: today(), days: LS.get('lock', '1') !== '0' ? 2 : 7,
   recs: LS.get('recs', {}),          // id → 기록
   times: LS.get('times', {}),        // 날짜|아이|구분 → 분
   queue: LS.get('queue', [])         // 아직 저장 안 된 요청
@@ -583,7 +600,6 @@ function onSaved(tmp, rec) {
   if (rec.isbn && isSetTitle(rec.title) && !volOf(rec.title)) { openVol(rec); return; }
   if (!rec.title) toast('책 정보를 못 찾았습니다. 목록에서 눌러 표지를 찍어 주세요', 2500);
   else if (rec.type !== st.type) toast(`${rec.title} — ${rec.type}으로 기록했습니다`, 2200);
-  else if (rec.reread) toast(`${rec.title} — ${rec.reread}`, 2200);
 }
 function coverHtml(src) {
   return src ? `<img src="${esc(src)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>';
@@ -627,7 +643,6 @@ function render() {
       if (r._tmp) tags.push(`<span class="tag wait">${r.title ? '저장 중' : '책 찾는 중'}</span>`);
       if (r.level) tags.push(`<span class="tag lv">${esc(r.level)}</span>`);
       if (r.field) tags.push(`<span class="tag">${esc(r.sub ? r.field + ' · ' + r.sub : r.field)}</span>`);
-      if (r.reread) tags.push(`<span class="tag re">${esc(r.reread)}</span>`);
       if (!r._tmp && !r.title) tags.push('<span class="tag no">책 정보 없음 · 눌러서 제목 적기</span>');
       if (isReading(r)) tags.push(`<span class="tag rd">📖 읽는 중${pageOf(r) ? ' ~p.' + pageOf(r) : ''}</span>`);
       const stars = r.rating ? `<span class="stars">${'★'.repeat(+r.rating)}</span>` : '';
@@ -638,7 +653,7 @@ function render() {
     });
     if (!list.length) h += `<div class="empty">아직 기록이 없습니다</div>`;
   });
-  h += `<button class="more" id="btnMore">이전 기록 더 보기 (${st.days}일 → ${st.days + 30}일)</button>`;
+  if (!st.lock) h += `<button class="more" id="btnMore">이전 기록 더 보기 (${st.days}일 → ${st.days + 30}일)</button>`;
   $('#list').innerHTML = h;
   const rn = readingList().length;
   $('#btnRd').textContent = rn ? `읽는 중 ${rn}` : '읽는 중';
@@ -651,10 +666,12 @@ function renderDate() {
   $('#dTag').textContent = isT ? '오늘' : st.date === today(1) ? '어제 적는 중' : '지난 날짜 적는 중';
   $('#datebar').classList.toggle('past', !isT);
   $('#btnNext').disabled = st.date >= today();
+  $('#btnPrev').disabled = st.lock && st.date <= today(1);
+  $('#recDate').min = st.lock ? today(1) : '';
 }
 function moveDate(n) {
   const d = new Date(Date.parse(st.date + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  if (d > today()) return;
+  if (d > today() || (st.lock && d < today(1))) return;
   st.date = d;
   if (st.date < today(st.days - 1)) st.days = Math.ceil((Date.parse(today()) - Date.parse(st.date)) / 864e5) + 1;
   afterDate();
@@ -1852,12 +1869,16 @@ function openSettings() {
   openSheet(`<h3>설정</h3>
     <div class="f"><label>서버 주소 (Apps Script 웹 앱 주소, …/exec)</label><input id="sUrl" value="${esc(st.url)}" autocapitalize="off" autocorrect="off"></div>
     <div class="f"><label>가족 비밀번호</label><input id="sPw" type="password" value="${esc(st.pw)}"></div>
-    <div class="acts"><button id="sIdx">도서목록 다시 읽기</button><button class="pri" id="sSave">저장</button></div>
+    <label class="lk"><input type="checkbox" id="sLock"${st.lock ? ' checked' : ''}> 어제·오늘만 보기</label>
+    <div class="acts"><button id="sXl">이번 달 엑셀 받기</button><button id="sIdx">도서목록 다시 읽기</button><button class="pri" id="sSave">저장</button></div>
     <p style="font-size:13px;color:#888">도서목록(책나무)에 책을 새로 올렸다면 '도서목록 다시 읽기'를 누르면 바로 반영됩니다. (따로 누르지 않아도 1시간마다 자동 반영)</p>`);
   $('#sSave').onclick = async () => {
     st.url = $('#sUrl').value.trim(); st.pw = $('#sPw').value; LS.set('url', st.url); LS.set('pw', st.pw);
+    st.lock = $('#sLock').checked; LS.set('lock', st.lock ? '1' : '0'); st.days = st.lock ? 2 : Math.max(st.days, 7);
+    if (st.lock && st.date < today(1)) st.date = today(); renderDate();
     try { await api('ping'); toast('연결되었습니다'); closeSheet(); load(); flush(); } catch (e) { toast(e.message, 3000); }
   };
+  $('#sXl').onclick = exportMonth;
   $('#sIdx').onclick = async () => {
     toast('도서목록 읽는 중… (30초 정도)', 30000);
     try { await api('reindex'); toast('도서목록 반영 완료'); } catch (e) { toast(e.message, 3000); }
@@ -1865,18 +1886,56 @@ function openSettings() {
 }
 
 
+// ===== 이번 달 시간·내용을 엑셀로 (월말에 받아서 폴더에 보관) =====
+async function exportMonth() {
+  closeSheet();
+  const now = today(), ym = now.slice(0, 7), days = [];
+  for (let d = ym + '-01'; d <= now; d = new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10)) days.push(d);
+  try {
+    if (!window.XLSX) await new Promise((ok, no) => { const x = document.createElement('script'); x.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; x.onload = ok; x.onerror = () => no(new Error('엑셀 도구를 받지 못했습니다')); document.head.appendChild(x); });
+  } catch (e) { return toast(e.message, 3000); }
+  const kids = [['영인', 'Ella'], ['제인', 'Jane']], rows = [], sum = {}, plain = t => String(t || '').replace(/\*\*|##/g, '').trim();
+  let n = 0, fail = 0;
+  for (const [kid, nick] of kids) for (const date of days) {
+    toast(`엑셀 만드는 중 ${++n}/${kids.length * days.length}`, 60000);
+    try {
+      const j = await api('dayAll', { child: kid, date }), f = j.fields || {};
+      secs().forEach(s => {
+        const text = plain(f[s.k]), tm = s.time ? f[s.k + 'Time'] : '', m = tm === '' || tm == null ? '' : +tm;
+        if (!text && m === '') return;
+        rows.push([date, nick, s.t, m, text]);
+        if (m !== '') sum[nick + '|' + s.t] = (sum[nick + '|' + s.t] || 0) + m;
+      });
+    } catch (e) { fail++; }
+  }
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([['날짜', '아이', '구분', '시간(분)', '내용']].concat(rows));
+  ws['!cols'] = [{ wch: 11 }, { wch: 7 }, { wch: 12 }, { wch: 9 }, { wch: 80 }];
+  XLSX.utils.book_append_sheet(wb, ws, '시간·내용');
+  const ws2 = XLSX.utils.aoa_to_sheet([['아이', '구분', '시간 합계(분)']].concat(Object.keys(sum).sort().map(k => k.split('|').concat([sum[k]]))));
+  ws2['!cols'] = [{ wch: 7 }, { wch: 12 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, ws2, '시간 합계');
+  XLSX.writeFile(wb, `포트폴리오_${ym}.xlsx`);
+  toast(fail ? `엑셀 저장 (${fail}일 못 받음)` : '엑셀 저장 완료', 3000);
+}
+
+
+
 // ===== 제목으로 찾기: 제목 치고 엔터 → 바로 찾기, 없으면 직접 입력. 시리즈 단추로 1권부터 보기 =====
 function openFind(q0) {
   const type = st.type === '하루기록' ? '영어책' : st.type;
-  let rd = false, lis = false;
-  const after = () => (rd || lis) ? stFields(lis, rd, '') : undefined;
-  const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button>${type === '영어책' ? `<button class="fchip${lis ? ' on' : ''}" data-s="2">🎧 집중듣기</button>` : ''}</div>`;
-  const bind = () => document.querySelectorAll('.fchip').forEach(b => b.onclick = () => {
-    if (b.dataset.s === '2') lis = !lis; else rd = b.dataset.s === '1';
-    document.querySelectorAll('.fchip').forEach(x => x.classList.toggle('on', x.dataset.s === '2' ? lis : (x.dataset.s === '1') === rd && x.dataset.s !== '2'));
-  });
+  let rd = false;
+  const after = () => rd ? stFields(false, true, '') : undefined;
+  const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button>${type === '영어책' ? '<button class="fchip" id="fLis">🎧 듣는 중</button>' : ''}</div>`;
+  const bind = () => {
+    document.querySelectorAll('.fchip[data-s]').forEach(b => b.onclick = () => {
+      rd = b.dataset.s === '1';
+      document.querySelectorAll('.fchip[data-s]').forEach(x => x.classList.toggle('on', (x.dataset.s === '1') === rd));
+    });
+    if ($('#fLis')) $('#fLis').onclick = () => openReading();
+  };
   const badge = b => { const r = RC.find(normIsbn(b.isbn), b.title, ''); const n = { Y: '영인', J: '제인' };
-    const w = ['Y', 'J'].filter(c => r.f.includes(c)).map(c => n[c]).join('·');
+    const w = [...r.f].map(c => n[c]).filter(Boolean).join('·');
     return r.f ? `<span class="fb ${r.f === 'J' ? 'fj' : 'fy'}">${r.how === 'similar' ? '비슷 ' : ''}${w} 읽음</span>` : '<span class="fb fn">안 읽음</span>'; };
   const pick = b => { const isbn = normIsbn(b.isbn);
     addBook(isbn, Object.assign({}, b, { type }), after()); closeSheet(); };
@@ -1937,6 +1996,7 @@ function openQuick(opt) {
   openSheet(`<div class="qtop">${opt.cover ? `<img src="${opt.cover}">` : '<div class="ph"></div>'}
       <div style="flex:1"><h3 style="margin:0 0 6px">${opt.cover ? '표지 촬영' : '제목 입력'} <span style="font-size:13px;color:#888">${type}</span></h3>
       <input id="qT" placeholder="책 제목" enterkeyhint="done" style="padding:10px;border:1px solid #ccc;border-radius:8px;font-size:16px;width:100%"></div></div>
+    ${type === '영어책' ? '<div class="rbar" style="margin:0 0 8px"><button id="qRd">🎧 이어 듣는 책</button></div>' : ''}
     <div class="qf">
       <label>단계</label><div><input id="qL" placeholder="예: ${LEVELS[type][1]}"><div class="chips2">${LEVELS[type].map(v => `<button data-l="${v}">${v}</button>`).join('')}</div></div>
       <label>분야</label><div><input id="qF" placeholder="예: 문학"><div class="chips2">${FIELDS.map(v => `<button data-f="${v}">${v}</button>`).join('')}</div></div>
@@ -1950,10 +2010,12 @@ function openQuick(opt) {
   document.querySelectorAll('.chips2 [data-l]').forEach(b => b.onclick = () => L.value = b.dataset.l);
   document.querySelectorAll('.chips2 [data-f]').forEach(b => b.onclick = () => F.value = b.dataset.f);
   const extra = () => ({ type, level: L.value.trim(), field: F.value.trim() });
-  let qst = '읽음';
+  let qst = opt.preset ? '읽는 중' : '읽음';
   const qsb = document.querySelectorAll('#qSt button'), paintQ = () => { qsb.forEach(b => b.classList.toggle('on', b.dataset.v === qst)); $('#qPw').style.display = qst === '읽는 중' ? 'inline' : 'none'; };
   qsb.forEach(b => b.onclick = () => { qst = b.dataset.v; paintQ(); if (qst === '읽는 중') $('#qP').focus(); }); paintQ();
-  let qlis = false;
+  let qlis = !!opt.preset && type === '영어책';
+  if ($('#qLis')) $('#qLis').classList.toggle('on', qlis);
+  if ($('#qRd')) $('#qRd').onclick = () => { closeSheet(); openReading(); };
   if ($('#qLis')) $('#qLis').onclick = () => { qlis = !qlis; $('#qLis').classList.toggle('on', qlis); };
   const after = () => (qst === '읽는 중' || qlis) ? stFields(qlis, qst === '읽는 중', withPage('', qst === '읽는 중' ? (+$('#qP').value || 0) : 0)) : undefined;
   $('#qOk').onclick = () => {
@@ -1981,32 +2043,105 @@ function openQuick(opt) {
 }
 
 // ===== 읽는 중인 책: 목록에서 골라 오늘 읽은 쪽까지 이어서 적기 =====
+const rtype = () => st.type === '하루기록' ? '영어책' : st.type;
 const bookKey = r => (r.isbn ? r.isbn + '|' : '') + String(r.title || '').trim();
 function readingList() {
   const last = {};
   Object.values(st.recs).forEach(r => {
-    if (r._deleted || r.child !== st.child || r.type !== st.type || !r.title) return;
+    if (r._deleted || r.child !== st.child || r.type !== rtype() || !r.title) return;
     const k = bookKey(r), o = last[k];
     if (!o || r.date > o.date || (r.date === o.date && String(r.created) > String(o.created))) last[k] = r;
   });
   return Object.values(last).filter(isReading).sort((a, b) => b.date.localeCompare(a.date));
 }
+function dropFromReading(r) {
+  if (!r) return;
+  const memo = setCont(r.memo, false), status = r.status === '읽는 중' ? '읽음' : r.status;
+  const same = st.recs[r.id];
+  if (same) { same.memo = memo; same.status = status; save(); }
+  if (!(same && same._tmp)) enqueue('update', { id: r.id, fields: { status, memo } });
+}
 function openReading() {
+  const eng = rtype() === '영어책';
   const paint = () => {
-    const list = readingList();
-    openSheet(`<h3>📖 읽는 중인 책 <span style="font-size:13px;color:#888">${esc(st.child)} · ${esc(st.type)}</span></h3>
-      <div id="rdL">${list.length ? list.map(r => `<div class="rdr" data-rd="${esc(r.id)}">${coverHtml(r.cover)}<div style="min-width:0"><b>${esc(r.title)}</b>
-        <div style="font-size:13px;color:#888">${r.date === st.date ? '이 날 적음' : esc(dayLabel(r.date))}</div></div><span class="pg">${pageOf(r) ? '~p.' + pageOf(r) : ''}</span></div>`).join('')
-        : '<p style="color:#888">읽는 중인 책이 없습니다.</p>'}</div>
-      <div class="acts"><button onclick="closeSheet()">닫기</button></div>`);
+    let list = readingList(); if (eng) list = list.filter(isListen);
+    const have = new Set(Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && r.type === '영어책').map(r => RC.nk(r.title)));
+    const cand = eng && RC.d && RC.d.L ? (RC.d.L[st.child === '영인' ? 'Y' : 'J'] || []).filter(t => !have.has(RC.nk(t))) : [];
+    openSheet(`<h3>${eng ? '🎧 이어 듣는 책' : '📖 읽는 중'} <span style="font-size:13px;color:#888">${esc(st.child)}</span></h3>
+      <div id="rdL">${list.length ? list.map(r => `<div class="rdr s" data-rd="${esc(r.id)}">${coverHtml(r.cover)}<span class="t">${esc(r.title)}</span><span class="pg">${pageOf(r) ? '~p.' + pageOf(r) : ''}</span><button class="x" data-rx="${esc(r.id)}" aria-label="목록에서 빼기">×</button></div>`).join('')
+        : '<p style="color:#888">없음</p>'}${cand.map((t, i) => `<div class="rdr s" data-cd="${i}"><span class="t">${esc(t)}</span><span class="pg" style="color:#888">집중듣기 목록</span></div>`).join('')}</div>
+      <div class="rbar">${eng ? '<button id="rdPast">＋ 지난 책</button>' : ''}<button id="rdNew">＋ 새 책</button><button onclick="closeSheet()">닫기</button></div>`);
     document.querySelectorAll('#rdL [data-rd]').forEach(el => el.onclick = () => openContinue(st.recs[el.dataset.rd]));
+    document.querySelectorAll('#rdL [data-rx]').forEach(el => el.onclick = e => {
+      e.stopPropagation();
+      const r = st.recs[el.dataset.rx]; if (!r) return;
+      if (!confirm(`'${r.title}' 이어 ${eng ? '듣기' : '읽기'} 목록에서 뺄까요? (기록은 남아요)`)) return;
+      dropFromReading(r); paint(); render();
+    });
+    if ($('#rdPast')) $('#rdPast').onclick = openPast;
+    document.querySelectorAll('#rdL [data-cd]').forEach(el => el.onclick = () => {
+      const t = cand[+el.dataset.cd];
+      openSheet(`<h3 style="margin:0 0 4px">${esc(t)}</h3><div style="font-size:13px;color:#888">집중듣기 목록</div><div class="row" style="gap:6px;margin-top:12px;font-size:18px;font-weight:700">~ p.<input id="cP" class="pgin" style="width:80px" type="number" inputmode="numeric" min="1"></div><div class="acts"><button onclick="openReading()">뒤로</button><button class="pri" id="cOk">저장</button></div>`);
+      setTimeout(() => { const e = $('#cP'); if (e) e.focus(); }, 80);
+      $('#cOk').onclick = () => { const p = +$('#cP').value || 0; if (!p) return toast('몇 쪽까지 들었는지 적어 주세요');
+        addBook('', { title: t, type: '영어책' }, stFields(true, true, withPage('', p, 0))); toast('이어 듣기에 추가했어요'); openReading(); };
+    });
+    $('#rdNew').onclick = () => { closeSheet(); openQuick({ preset: true }); };
   };
-  paint();
-  // 오래전에 시작한 책도 보이게 두 달 치를 한 번 더 받아 옴
-  const child = st.child, type = st.type;
+  paint(); RC.load().then(() => { if ($('#rdL')) paint(); });
+  const child = st.child, type = rtype();
   api('list', { child, type, from: today(59) }).then(j => {
     j.records.forEach(r => { if (!st.recs[r.id]) st.recs[r.id] = r; });
-    if ($('#rdL') && child === st.child && type === st.type) paint();
+    if ($('#rdL') && child === st.child && type === rtype()) paint();
+  }).catch(() => { });
+}
+// 전에 집중듣기로 적었지만 이어 듣기 표시가 없는 책을 골라, 쪽수를 적고 이어 듣는 목록에 올림
+function pastListen() {
+  const last = {};
+  Object.values(st.recs).forEach(r => {
+    if (r._deleted || r.child !== st.child || r.type !== '영어책' || !r.title) return;
+    const k = bookKey(r), o = last[k];
+    if (!o || r.date > o.date || (r.date === o.date && String(r.created) > String(o.created))) last[k] = r;
+  });
+  return Object.values(last).filter(r => isListen(r) && !isReading(r)).sort((a, b) => b.date.localeCompare(a.date));
+}
+function openPast() {
+  const sel = new Set();
+  const paint = () => {
+    const list = pastListen();
+    openSheet(`<h3>전에 듣던 책 <span style="font-size:13px;color:#888">${esc(st.child)}</span></h3>
+      <div id="psL">${list.length ? list.map(r => `<div class="rdr s" data-pk="${esc(r.id)}"><span class="pk${sel.has(r.id) ? ' on' : ''}"></span><span class="t">${esc(r.title)}</span><span class="d">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</span><input class="pgin" data-pp="${esc(r.id)}" type="number" inputmode="numeric" min="1" placeholder="쪽" value="${pageOf(r) || ''}" style="width:60px"></div>`).join('')
+        : '<p style="color:#888">없음</p>'}</div>
+      <div class="rbar"><button id="psX">닫기</button><button class="pri" id="psOk">이어 듣기에 추가</button></div>`);
+    document.querySelectorAll('#psL [data-pk]').forEach(el => el.onclick = () => {
+      const id = el.dataset.pk; sel.has(id) ? sel.delete(id) : sel.add(id); el.querySelector('.pk').classList.toggle('on', sel.has(id));
+    });
+    document.querySelectorAll('#psL [data-pp]').forEach(el => {
+      el.onclick = e => e.stopPropagation();
+      el.oninput = () => { const id = el.dataset.pp; if (el.value) { sel.add(id); el.closest('.rdr').querySelector('.pk').classList.add('on'); } };
+    });
+    $('#psX').onclick = openReading;
+    $('#psOk').onclick = () => {
+      if (!sel.size) return toast('책을 골라 주세요');
+      for (const id of sel) {
+        const p = +document.querySelector(`#psL [data-pp="${CSS.escape(id)}"]`).value || 0;
+        if (!p) { document.querySelector(`#psL [data-pp="${CSS.escape(id)}"]`).focus(); return toast('들은 쪽수를 적어 주세요'); }
+      }
+      sel.forEach(id => {
+        const r = st.recs[id], p = +document.querySelector(`#psL [data-pp="${CSS.escape(id)}"]`).value;
+        const memo = setCont(withPage(r.memo, p, 0), true);
+        r.memo = memo; save();
+        if (!r._tmp) enqueue('update', { id, fields: { status: r.status, memo } });
+      });
+      toast(`${sel.size}권 이어 듣기에 추가`); openReading(); render();
+    };
+  };
+  paint();
+  const child = st.child;
+  api('list', { child, type: '영어책', from: today(59) }).then(j => {
+    const n = pastListen().length;
+    j.records.forEach(r => { if (!st.recs[r.id]) st.recs[r.id] = r; });
+    if ($('#psL') && child === st.child && pastListen().length !== n && !sel.size) paint();
   }).catch(() => { });
 }
 function openContinue(r) {
@@ -2087,7 +2222,7 @@ function openEdit(id) {
 document.querySelectorAll('.kids button').forEach(b => b.onclick = () => { st.wbFold = true; st.child = b.dataset.k; LS.set('child', st.child); render(); load(); });
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.type = b.dataset.t; LS.set('type', st.type); render(); load(); });
 $('#recDate').addEventListener('change', bumpIdle);
-$('#recDate').onchange = e => { st.date = e.target.value && e.target.value <= today() ? e.target.value : today(); if (st.date < today(st.days - 1)) st.days = Math.ceil((Date.parse(today()) - Date.parse(st.date)) / 864e5) + 1; afterDate(); };
+$('#recDate').onchange = e => { st.date = e.target.value && e.target.value <= today() && !(st.lock && e.target.value < today(1)) ? e.target.value : (st.lock && e.target.value && e.target.value < today(1) ? st.date : today()); if (st.date < today(st.days - 1)) st.days = Math.ceil((Date.parse(today()) - Date.parse(st.date)) / 864e5) + 1; afterDate(); };
 $('#btnPrev').onclick = () => moveDate(-1);
 $('#btnNext').onclick = () => moveDate(1);
 $('#btnToday').onclick = () => { st.date = today(); afterDate(); };
