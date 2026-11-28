@@ -336,8 +336,8 @@ body.pvMode #undoBtn{display:none!important}
 .tbx{height:40px;box-sizing:border-box;overflow:hidden}
 .tbx .vw{display:none;flex:1;align-items:center;gap:3px;min-width:0}
 .tbx .vw.vmain{display:flex}
-.tbx[data-v=fmt] .vw.vmain,.tbx[data-v=emo] .vw.vmain{display:none}
-.tbx[data-v=fmt] .vw.vfmt,.tbx[data-v=emo] .vw.vemo{display:flex}
+.tbx[data-v=fmt] .vw.vmain,.tbx[data-v=emo] .vw.vmain,.tbx[data-v=time] .vw.vmain{display:none}
+.tbx[data-v=fmt] .vw.vfmt,.tbx[data-v=emo] .vw.vemo,.tbx[data-v=time] .vw.vtime{display:flex}
 .tbx button{min-width:30px;height:30px;padding:0 2px;font-size:16px;border-radius:7px}
 .tbx .tg{min-width:36px}
 .tbx .tg.on{background:#dfe8ff}
@@ -360,6 +360,17 @@ body.pvMode #undoBtn{display:none!important}
 .ed{min-height:26px;padding:4px 14px;line-height:1.5}
 .bk{padding:6px 14px}
 .ps .pics{padding-bottom:6px}
+/* 6차: 칸 머리는 제목만, 시간·사진은 위 줄 단추로 */
+.ph2 .tmv{margin-left:auto;font-size:13px;font-weight:700;color:#555}
+.ph2.off .tmv{color:#aaa}
+.ps.cur .ph2{box-shadow:inset 3px 0 0 var(--c)}
+.tbx .tin{display:flex;align-items:center;gap:1px;font-size:12px;color:#555}
+.tbx .tin input{width:24px;height:26px;padding:0;border:1px solid #bbb;border-radius:6px;text-align:center;font-size:15px;box-sizing:border-box;background:#fff}
+.tbx .tin input[data-tm]{width:28px}
+.tbx .tin em{font-style:normal;margin-right:2px}
+.tbx .vtime button[data-tadd]{min-width:26px;padding:0 3px;font-size:13px}
+.tbx .tsec{display:none!important}
+.tbx .tin{flex:none}.tbx .tin em{flex:none}.tbx .tin input{flex:none;padding:0}.tbx .tin input[data-th]{width:28px}
 </style>
 </head>
 <body>
@@ -1170,7 +1181,7 @@ function renderDay() {
   if (st.pv) return renderView(j);
   const f = j.fields || {}, ro = !j.canEdit;
   let h = ro ? '<div class="ro">그제보다 전 날은 보기만 됩니다</div>' : '';
-  if (!ro) h += `<div class="tbx" data-v=""><div class="vw vmain"><button class="tg" data-pop="fmt" aria-label="글자 서식"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button data-emo="·" style="font-size:24px;line-height:1">·</button><button class="tg" data-pop="emo">😊</button><button class="wbbtn" data-wbopen>문제집</button></div><div class="vw vfmt"><button class="tg on" data-pop="fmt"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button class="cr2" data-c="#d93025">가</button><button class="cb2" data-c="#1a56db">가</button><button data-c="#222222">가</button><button data-fmt="b"><b>B</b></button><button class="u2" data-fmt="u">U</button><button class="h2 sm" data-fmt="h">형광</button></div><div class="vw vemo"><button class="tg on" data-pop="emo" style="font-size:20px;color:#1a56db">‹</button>${['😊', '😢', '💎', '💯', '❤️', '👍'].map(m => `<button data-emo="${m}">${m}</button>`).join('')}<button class="sm" data-emo="✔보충" style="color:#d93025;-webkit-text-fill-color:#d93025">✔보충</button><button class="imp" data-fmt="imp">중요</button></div></div>`;
+  if (!ro) h += `<div class="tbx" data-v=""><div class="vw vmain"><button class="tg" data-pop="fmt" aria-label="글자 서식"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button data-emo="·" style="font-size:24px;line-height:1">·</button><button class="tg" data-pop="emo">😊</button><button class="tg" data-pop="time" aria-label="시간">⏱</button><button class="tg" data-pic="__cur" aria-label="사진">📷</button><button class="wbbtn" data-wbopen>문제집</button></div><div class="vw vfmt"><button class="tg on" data-pop="fmt"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button class="cr2" data-c="#d93025">가</button><button class="cb2" data-c="#1a56db">가</button><button data-c="#222222">가</button><button data-fmt="b"><b>B</b></button><button class="u2" data-fmt="u">U</button><button class="h2 sm" data-fmt="h">형광</button></div><div class="vw vtime"><button class="tg on" data-pop="time" style="font-size:20px;color:#1a56db">‹</button><b class="tsec" style="font-size:12px;white-space:nowrap;color:#555"></b><span class="tin"><input type="number" inputmode="numeric" min="0" data-th><em>시</em><input type="number" inputmode="numeric" min="0" max="59" data-tm><em>분</em></span><button data-tadd="5">5</button><button data-tadd="15">15</button><button data-tadd="30">30</button><button data-tadd="60">60</button><button class="sm" data-tnone>안함</button><button class="sm" data-tclear>정정</button></div><div class="vw vemo"><button class="tg on" data-pop="emo" style="font-size:20px;color:#1a56db">‹</button>${['😊', '😢', '💎', '💯', '❤️', '👍'].map(m => `<button data-emo="${m}">${m}</button>`).join('')}<button class="sm" data-emo="✔보충" style="color:#d93025;-webkit-text-fill-color:#d93025">✔보충</button><button class="imp" data-fmt="imp">중요</button></div></div>`;
   secs().forEach(s => {
     if (s.k === 'sched') return;
     const wait = s.books && !j.books;                       // 책 목록 아직 오는 중
@@ -1179,8 +1190,7 @@ function renderDay() {
     const off = s.time && (tm === '' || tm == null || +tm === 0);
     h += `<section class="ps" data-sec="${s.k}"><div class="ph2${off ? ' off' : ''}"><b>${s.t}</b>` +
       (s.books ? `<span class="cnt">${wait ? '' : books.length + '권'}</span>` : '') +
-      timeHtml(s, tm, off, ro) +
-      (ro ? '' : `<span class="tools"><button data-pic="${s.k}" title="사진">📷</button></span>`) + '</div>';
+      (s.time ? `<span class="tmv">${tm !== '' && tm != null ? (+tm > 0 ? tmTxt(+tm) : '안함') : ''}</span>` : '') + '</div>';
     const ce = ro ? '' : ' contenteditable="true"';
     if (wait) {
       h += `<div class="ed" style="color:#999">책 목록 불러오는 중…</div>`;
@@ -1347,21 +1357,28 @@ function rowMin(row) {
   return (+h || 0) * 60 + (+m || 0);
 }
 $('#list').addEventListener('change', e => {
-  const row = e.target.closest && e.target.closest('.trow'); if (!row) return;
-  setTime(row, rowMin(row));
+  const t = e.target; if (!t.matches || !t.matches('.tbx [data-th], .tbx [data-tm]')) return;
+  const k = timeSec(); if (!k) return;
+  const h = $('.tbx [data-th]').value, m = $('.tbx [data-tm]').value;
+  setSecTime(k, h === '' && m === '' ? '' : (+h || 0) * 60 + (+m || 0));
 });
 // 시간 빠른 단추·글자색·사진 단추
 $('#list').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.pop) { e.preventDefault(); const t = b.closest('.tbx'); t.dataset.v = t.dataset.v === b.dataset.pop ? '' : b.dataset.pop; return; }
+  if (b.dataset.pop) {
+    e.preventDefault(); const t = b.closest('.tbx');
+    if (b.dataset.pop === 'time' && t.dataset.v !== 'time') { if (!timeSec()) return toast('시간을 넣을 칸(수학공부 등)에 커서를 먼저 놓아 주세요', 2500); fillTime(t); }
+    t.dataset.v = t.dataset.v === b.dataset.pop ? '' : b.dataset.pop; return;
+  }
   if (b.dataset.fmt) { e.preventDefault(); applyFmt(b.dataset.fmt); closePops(); return; }
   if (b.dataset.wbopen !== undefined) { e.preventDefault(); closePops(); openWbAll(); return; }
-  const row = b.closest('.trow');
-  if (row) {
+  if (b.dataset.tadd || b.dataset.tnone !== undefined || b.dataset.tclear !== undefined) {
     e.preventDefault();
-    if (b.dataset.add) setTime(row, (+rowMin(row) || 0) + +b.dataset.add);
-    else if (b.dataset.none !== undefined) setTime(row, 0);
-    else if (b.dataset.clear !== undefined) setTime(row, '');
+    const k = timeSec(); if (!k) return;
+    const cur = (dayCache[dayKey()] || { fields: {} }).fields[k + 'Time'];
+    if (b.dataset.tadd) setSecTime(k, (+cur || 0) + +b.dataset.tadd);
+    else if (b.dataset.tnone !== undefined) setSecTime(k, 0);
+    else setSecTime(k, '');
     return;
   }
   if (b.dataset.emop) {
@@ -1406,6 +1423,27 @@ $('#list').addEventListener('pointerdown', e => {
     queueSave(ed);
   }
 });
+const timeSec = () => { const k = st.curSec; return k && secs().some(x => x.k === k && x.time) ? k : null; };
+function fillTime(t) {
+  const k = timeSec(); if (!k || !t) return;
+  const v = (dayCache[dayKey()] || { fields: {} }).fields[k + 'Time'], [hh, mm] = hm(v === '' || v == null ? '' : +v);
+  t.querySelector('[data-th]').value = hh; t.querySelector('[data-tm]').value = mm;
+  t.querySelector('.tsec').textContent = (secs().find(x => x.k === k) || {}).t || '';
+}
+function setSecTime(k, min) {
+  const c = dayCache[dayKey()]; if (!c) return;
+  const tk = k + 'Time', prev = c.fields[tk] === undefined ? '' : c.fields[tk], done = min !== '' && min != null, val = done ? +min : '';
+  if (String(prev) !== String(val)) undoField('시간', st.child, st.date, tk, prev);
+  saveField(st.child, st.date, tk, val);
+  const ps = document.querySelector(`.ps[data-sec="${CSS.escape(k)}"]`);
+  if (ps) { ps.querySelector('.ph2').classList.toggle('off', !done || +val === 0); const tv = ps.querySelector('.tmv'); if (tv) tv.textContent = done ? (+val > 0 ? tmTxt(+val) : '안함') : ''; }
+  fillTime(document.querySelector('.tbx'));
+}
+// 한글 치는 중 다른 칸을 누르면 마지막 글자가 새 칸으로 딸려 가는 문제: 먼저 지금 칸을 빠져나가 글자를 확정
+document.addEventListener('pointerdown', e => {
+  const ed = e.target.closest && e.target.closest('.ed'), cur = document.activeElement;
+  if (ed && ed.isContentEditable && cur && cur !== ed && cur.isContentEditable) cur.blur();
+}, true);
 const closePops = () => document.querySelectorAll('.tbx').forEach(t => { t.dataset.v = ''; });
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('.tbx')) closePops();
@@ -1424,7 +1462,11 @@ function applyFmt(kind) {
   queueSave(ed);
 }
 // 문제집: 맨 위 줄 단추 → 모든 과목 문제집을 한 번에 보여 주고 고르기
-$('#list').addEventListener('focusin', e => { const p = e.target.closest && e.target.closest('.ps'); if (p && wbSecs().some(x => x[0] === p.dataset.sec)) st.lastSec = p.dataset.sec; });
+$('#list').addEventListener('focusin', e => {
+  const p = e.target.closest && e.target.closest('.ps'); if (!p) return;
+  st.curSec = p.dataset.sec; if (wbSecs().some(x => x[0] === p.dataset.sec)) st.lastSec = p.dataset.sec;
+  document.querySelectorAll('.ps.cur').forEach(x => x.classList.remove('cur')); p.classList.add('cur');
+});
 function openWbAll() {
   const all = wbItems();
   const body = wbSecs().map(([k, nm]) => {
@@ -1446,7 +1488,11 @@ function openWbAll() {
 let picSec = '';
 $('#list').addEventListener('click', async e => {
   const add = e.target.closest('.addp, [data-pic]');
-  if (add) { picSec = add.dataset.sec || add.dataset.pic; $('#dayPics').click(); return; }
+  if (add) {
+    picSec = add.dataset.sec || add.dataset.pic;
+    if (picSec === '__cur') { picSec = st.curSec; if (!picSec) return toast('사진을 넣을 칸에 커서를 먼저 놓아 주세요', 2500); }
+    $('#dayPics').click(); return;
+  }
   const rm = e.target.closest('.bx');
   if (rm) {
     const id = rm.dataset.rm, j = dayCache[dayKey()];
