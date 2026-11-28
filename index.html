@@ -539,11 +539,24 @@ function api1(action, data = {}) {
 
 // 요청을 순서대로 보냄 (실패하면 대기열에 남겨 두었다가 다시 보냄)
 let flushing = false;
-function tinyCover(url) {
+async function naverCoverFor(title) {
+  const j = await api('naverCover', { q: title });
+  if (!j || !j.data) return '';
+  return tinyCover('data:' + (j.mime || 'image/jpeg') + ';base64,' + j.data, 240, 0.6);
+}
+// 표지가 없는 책은 저장 뒤에 조용히 네이버에서 찾아 붙임 (못 찾거나 서버가 아직 준비 안 됐으면 그냥 넘어감)
+async function autoCover(recId) {
+  const r = st.recs[recId]; if (!r || r.cover || !r.title) return;
+  try {
+    const c = await naverCoverFor(r.title); if (!c || r.cover) return;
+    r.cover = c; st.queue.push({ action: 'update', data: { id: recId, fields: { cover: c } }, optional: 1 }); save(); render(); flush();
+  } catch (e) { }
+}
+function tinyCover(url, H, Q) {
   return new Promise((res, rej) => {
     const im = new Image();
-    im.onload = () => { const h = 100, k = h / im.naturalHeight, c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = h;
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.5)); };
+    im.onload = () => { const h = H || 100, k = h / im.naturalHeight, c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', Q || 0.5)); };
     im.onerror = () => rej(new Error('사진을 줄이지 못했습니다')); im.src = url;
   });
 }
@@ -559,6 +572,7 @@ async function flush() {
         delete st.recs[q.tmp];
         if (tmp && tmp._deleted) { st.queue.splice(1, 0, { action: 'remove', data: { id: j.record.id } }); }
         else { st.recs[j.record.id] = j.record; onSaved(q.tmp, j.record); if (q.after) { Object.assign(j.record, q.after); st.queue.splice(1, 0, { action: 'update', data: { id: j.record.id, fields: q.after } }); }
+          if (!q.cover && !j.record.cover && j.record.title) setTimeout(() => autoCover(j.record.id), 400);
           if (q.cover) { j.record.cover = q.cover; st.queue.splice(1, 0, { action: 'update', data: { id: j.record.id, fields: { cover: q.cover } }, optional: 1 }); } }
       }
       st.queue.shift(); st.qErr = ''; save(); render();
@@ -2434,7 +2448,19 @@ function openEdit(id) {
   ec.addEventListener('contextmenu', e => e.preventDefault());
   ec.onclick = () => { if (cvT === 'long') { cvT = null; return; } cvm(); };
   document.querySelectorAll('#eCvm [data-cv]').forEach(b => b.onclick = () => {
-    if (b.dataset.cv === 'nv') { window.open('https://search.naver.com/search.naver?where=image&query=' + encodeURIComponent((($('#eTi') && $('#eTi').value) || r.title || '') + ' 책 표지'), '_blank'); toast('이미지를 길게 눌러 저장한 뒤, 돌아와서 앨범에서 고르세요', 4500); return; }
+    if (b.dataset.cv === 'nv') {
+      const t = (($('#eTi') && $('#eTi').value) || r.title || '').trim();
+      if (!t) return toast('책 제목을 먼저 적어 주세요');
+      toast('네이버에서 표지 찾는 중…', 15000);
+      naverCoverFor(t).then(c => {
+        if (!c) throw new Error('없음');
+        const rec = st.recs[id]; if (rec) rec.cover = c;
+        st.queue.push({ action: 'update', data: { id, fields: { cover: c } }, optional: 1 }); save(); render(); flush();
+        const ec = $('#eCov'); if (ec) { const im = ec.querySelector('img, .ph'); if (im) im.outerHTML = `<img src="${c}">`; } $('#eCvm').hidden = true;
+        toast('네이버 표지를 붙였습니다');
+      }).catch(() => { window.open('https://search.naver.com/search.naver?where=image&query=' + encodeURIComponent(t + ' 책 표지'), '_blank'); toast('자동으로 못 찾았어요. 이미지를 저장한 뒤 앨범에서 고르세요', 5000); });
+      return;
+    }
     coverFor = id; $(b.dataset.cv === 'cam' ? '#coverIn' : '#coverAlb').click(); });
   editCoverId = id;
   $('#eOk').onclick = () => {
