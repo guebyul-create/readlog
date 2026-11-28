@@ -308,6 +308,19 @@ body.ipad .datebar .arr{width:42px;height:38px}
 .rcc b{font-size:19px}.rcc small{font-size:13px;opacity:.9}.rcc span{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95}
 .rok{background:#2e7d32}.rread{background:#c62828}.rsim{background:#b26a00}
 .fchip{padding:8px 12px;border-radius:10px;background:#eee;font-size:14px;font-weight:700}.fchip.on{background:var(--c);color:#fff}.fb{font-size:12px;padding:2px 8px;border-radius:8px;color:#fff;font-weight:700}.fy{background:#c62828}.fj{background:#2e7d32}.fn{background:#e8f5e9;color:#2e7d32}.fser{margin-left:6px;font-size:12px;padding:2px 8px;border-radius:8px;background:#eef2ff;color:#3949ab;font-weight:700}
+/* 포트폴리오 보기 (읽기 전용·깔끔) */
+.dpv{display:none;margin-left:auto;padding:6px 14px;border-radius:8px;background:#fff;color:#0c447c;font-weight:800;font-size:14px;white-space:nowrap}
+body.dayMode .dpv{display:block}
+body.pvMode .dpv{background:var(--c);color:#fff}
+body.ipad .dpv{padding:9px 18px;font-size:16px}
+body.pvMode #undoBtn{display:none!important}
+.vs{background:#fff;margin:10px 0;padding:2px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.vt{margin:0;padding:12px 14px 4px;font-size:18px;font-weight:800;color:var(--c);display:flex;align-items:baseline;gap:8px}
+.vt small{font-size:13px;color:#999;font-weight:700}
+.vn{font-size:15px;line-height:1.55;word-break:break-word;white-space:pre-wrap}
+.vtx{padding:6px 14px;font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.vs .pics{padding-top:6px}
+.vs .pic .cap{font-size:13px;color:#555;min-height:0}
 </style>
 </head>
 <body>
@@ -322,6 +335,7 @@ body.ipad .datebar .arr{width:42px;height:38px}
     <label class="dmain"><span class="dtag" id="dTag">오늘</span><span class="dtxt" id="dTxt"></span><input type="date" id="recDate"></label>
     <button class="arr" id="btnNext" aria-label="다음 날">›</button>
     <button class="dtoday" id="btnToday">오늘로</button>
+    <button class="dpv" id="btnPv">보기</button>
   </div>
 </header>
 <div class="pend" id="pend"></div>
@@ -620,6 +634,8 @@ function render() {
   $('#recDate').value = st.date;
   renderDate();
   document.body.classList.toggle('dayMode', st.type === '하루기록');
+  document.body.classList.toggle('pvMode', st.type === '하루기록' && !!st.pv);
+  $('#btnPv').textContent = st.pv ? '입력' : '보기';
   if (st.type === '하루기록') return renderDay();
   const from = today(st.days - 1);
   const mine = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && r.type === st.type);
@@ -1024,10 +1040,49 @@ function joinBooks(sec) {
 }
 function hm(min) { return min === '' || min == null ? ['', ''] : +min === 0 ? ['0', '0'] : [Math.floor(min / 60) || '', min % 60 || '']; }
 
+// ===== 포트폴리오 보기: 입력칸·시간·도구 없이 읽은 책과 공부한 내용만 =====
+st.pv = LS.get('pv', false);
+function renderView(j) {
+  const f = j.fields || {}, skip = { sched: 1, memo: 1 };
+  let h = '', n = 0;
+  secs().forEach(s => {
+    if (skip[s.k]) return;
+    const photos = ((j.photos && j.photos[s.k]) || []).map(x => typeof x === 'string' ? { id: x, cap: '' } : x);
+    let body = '', cnt = '';
+    if (s.books) {
+      if (!j.books) { body = '<div class="empty">불러오는 중…</div>'; }
+      else {
+        const books = j.books[s.books] || [], sp = splitBooks(f[s.k], books);
+        if (books.length) cnt = books.length + '권';
+        books.forEach((b, i) => {
+          const rr = st.recs[b.id] || b, nt = memoText(sp.notes[i]), note = toHtml(nt);
+          body += `<div class="bk">${coverFlag(b, b.cover)}<div class="bw"><span class="bt">${emblems(b)}${esc(b.title || b.label)}${b.level ? `<span class="lv">${esc(b.level)}</span>` : ''}${isReading(rr) ? `<span class="rdp">📖 ${pageOf(rr) ? '~p.' + pageOf(rr) : '읽는 중'}</span>` : ''}</span>${nt ? `<div class="vn">${note}</div>` : ''}</div></div>`;
+        });
+        if (sp.extra) body += `<div class="vtx">${toHtml(sp.extra)}</div>`;
+      }
+    } else {
+      const w = splitWb(f[s.k], s.k);
+      w.rows.forEach(({ it, e }) => {
+        body += `<div class="bk"><div class="cw">${it.cover ? `<img src="${esc(it.cover)}" alt="">` : `<div class="ph wbph">${esc(it.name)}</div>`}</div><div class="bw"><span class="bt">${esc(it.name)} <b class="amt">(${esc(e.amt)})</b></span>${e.memo ? `<div class="vn">${toHtml(e.memo)}</div>` : ''}</div></div>`;
+      });
+      if (w.extra) body += `<div class="vtx">${toHtml(w.extra)}</div>`;
+    }
+    if (photos.length) body += `<div class="pics">${photos.map(p => `<div class="pic"><img data-pid="${esc(p.id)}" alt="">${p.cap ? `<div class="cap">${esc(p.cap)}</div>` : ''}</div>`).join('')}</div>`;
+    if (!body) return;
+    n++;
+    h += `<section class="vs"><h3 class="vt">${esc(s.books || s.t)}${cnt ? `<small>${cnt}</small>` : ''}</h3>${body}</section>`;
+  });
+  if (!n) h = '<div class="empty">이날 기록이 없습니다</div>';
+  $('#list').innerHTML = h;
+  loadPics();
+}
+$('#btnPv').onclick = () => { st.pv = !st.pv; LS.set('pv', st.pv); render(); };
+
 function renderDay() {
   document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');
   const j = dayCache[dayKey()];
   if (!j) return loadDay();
+  if (st.pv) return renderView(j);
   const f = j.fields || {}, ro = !j.canEdit;
   let h = ro ? '<div class="ro">그제보다 전 날은 보기만 됩니다</div>' : '';
   h += wbHtml(ro);
