@@ -321,6 +321,44 @@ body.pvMode #undoBtn{display:none!important}
 .vtx{padding:6px 14px;font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .vs .pics{padding-top:6px}
 .vs .pic .cap{font-size:13px;color:#555;min-height:0}
+/* 입력 화면 단순화: 위에 고정된 글자색·표시 줄, 칸 머리는 제목+사진+시간칩만 */
+.tbx{position:sticky;top:var(--hh,0);z-index:4;display:flex;gap:3px;align-items:center;padding:4px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.tbx button{flex:none;min-width:32px;height:32px;padding:0 3px;border-radius:8px;background:#f3f3f3;font-weight:800;font-size:16px;color:#222;-webkit-text-fill-color:currentColor}
+.tbx .r{color:#d93025}.tbx .b{color:#1a56db}
+.tbx i{flex:none;width:1px;height:20px;background:#ddd;margin:0 3px}
+.ps .ph2{padding:6px 14px}
+/* 3차: 서식·이모티콘 팝업, 시간 팝업, 문제집 버튼 */
+.tbx{gap:4px}
+.tbx .tg{min-width:40px}
+.tbx .wbbtn{margin-left:auto;padding:0 12px;font-size:14px;color:#1a56db;background:#eef3ff}
+.xb{font-weight:800}.xu{text-decoration:underline;text-underline-offset:3px}.xh{background:#fff3a0;border-radius:3px}
+/* 4차: 맨 위 줄 한 줄 유지 (누르면 그 자리에서 펼쳐짐) */
+.tbx{height:40px;box-sizing:border-box;overflow:hidden}
+.tbx .vw{display:none;flex:1;align-items:center;gap:3px;min-width:0}
+.tbx .vw.vmain{display:flex}
+.tbx[data-v=fmt] .vw.vmain,.tbx[data-v=emo] .vw.vmain{display:none}
+.tbx[data-v=fmt] .vw.vfmt,.tbx[data-v=emo] .vw.vemo{display:flex}
+.tbx button{min-width:30px;height:30px;padding:0 2px;font-size:16px;border-radius:7px}
+.tbx .tg{min-width:36px}
+.tbx .tg.on{background:#dfe8ff}
+.tbx .sm{font-size:12px;padding:0 5px}
+.tbx .h2{background:#fff3a0}.tbx .u2{text-decoration:underline}
+.tbx .cr2{color:#d93025}.tbx .cb2{color:#1a56db}
+.tbx .imp{color:#d93025;text-decoration:underline;font-size:12px;padding:0 5px}
+.tbx .wbbtn{margin-left:auto;padding:0 12px;font-size:14px;color:#1a56db;background:#eef3ff}
+/* 5차: 칸 높이를 글자 + 살짝 여백으로, 시간은 카메라 왼쪽 */
+.ps{margin:6px 0}
+.ps .ph2{padding:4px 12px;gap:6px;min-height:0}
+.ph2 .trow{display:flex;align-items:center;margin-left:auto;padding:0;border:0;background:none;gap:1px;font-size:12px;color:#555;flex-wrap:nowrap}
+.ph2 .trow input{width:22px;height:24px;padding:0;font-size:15px;text-align:center}
+.ph2 .trow input[data-m]{width:26px}
+.ph2 .trow .qs{margin-left:3px;gap:2px}
+.ph2 .trow .qs button{height:24px;min-width:22px;padding:0 4px;font-size:12px}
+.ph2 .trow + .tools{margin-left:3px}
+.ph2 .tools button{width:30px;height:28px;font-size:14px}
+.ed{min-height:26px;padding:4px 14px;line-height:1.5}
+.bk{padding:6px 14px}
+.ps .pics{padding-bottom:6px}
 </style>
 </head>
 <body>
@@ -863,8 +901,8 @@ function readdRecs(recs) {   // 지운 책 다시 넣기 (메모·표시·별점
 // ===== 하루기록 (포트폴리오) =====
 const SECS = [
   { k: 'sched', t: '오늘 일정' },
-  { k: 'eng', t: '영어책읽기', time: 1, books: '영어책' },
-  { k: 'kor', t: '한글책읽기', time: 1, books: '한글책' },
+  { k: 'eng', t: '영어책', time: 1, books: '영어책' },
+  { k: 'kor', t: '한글책', time: 1, books: '한글책' },
   { k: 'math', t: '수학공부', time: 1 },
   { k: 'korean', t: '국어·한자', time: 1 },
   { k: 'engStudy', t: '영어공부', time: 1 },
@@ -942,14 +980,20 @@ function bookText(saved, labels) {
   return text;
 }
 // **빨강** ##파랑## 표시 ↔ 색 글씨
+const FMT_MK = [['\\*\\*', 'cr'], ['##', 'cb'], ['\\^\\^', 'xb'], ['~~', 'xu'], ['==', 'xh']];
 function toHtml(t) {
-  // **빨강** ##파랑## 그 밖의 글은 검정
-  return String(t || '').split(/(\*\*[\s\S]+?\*\*|##[\s\S]+?##)/).map(p => {
-    if (!p) return '';
-    const m = p.match(/^(\*\*|##)([\s\S]+)\1$/);
-    const cls = m ? (m[1] === '**' ? 'cr' : 'cb') : 'ck';
-    return `<span class="${cls}">${linkHtml(esc(m ? m[2] : p)).replace(/\n/g, '<br>')}</span>`;
-  }).join('');
+  // **빨강** ##파랑## ^^굵게^^ ~~밑줄~~ ==형광펜== 그 밖의 글은 검정
+  const go = (txt, lv, cls) => {
+    if (!txt) return '';
+    if (lv >= FMT_MK.length) return `<span class="${/\bc[rb]\b/.test(cls) ? cls : (cls + ' ck').trim()}">${linkHtml(esc(txt)).replace(/\n/g, '<br>')}</span>`;
+    const [mk, c] = FMT_MK[lv], q = mk.replace(/\\/g, '');
+    return txt.split(new RegExp('(' + mk + '[\\s\\S]+?' + mk + ')')).map(p => {
+      if (!p) return '';
+      const m = p.length > q.length * 2 && p.startsWith(q) && p.endsWith(q);
+      return m ? go(p.slice(q.length, p.length - q.length), lv + 1, (cls + ' ' + c).trim()) : go(p, lv + 1, cls);
+    }).join('');
+  };
+  return go(String(t || ''), 0, '');
 }
 // 주소(링크)는 눌러서 열 수 있게
 const URL_RE = /((?:https?:\/\/|www\.)[^\s<>"']+[^\s<>"'.,;:!?)\]])/gi;
@@ -989,12 +1033,23 @@ function plainText(el) {
 function fromHtml(el) {
   const segs = [];
   const push = (t, c) => { if (!t) return; const l = segs[segs.length - 1]; if (l && l.c === c) l.t += t; else segs.push({ t, c }); };
-  const colorOf = n => {
+  const colorBase = n => {
     const m = (getComputedStyle(n).color.match(/\d+/g) || []).map(Number);
     if (m.length < 3) return '';
     if (m[0] > 150 && m[1] < 120 && m[2] < 120) return 'r';
     if (m[2] > 150 && m[0] < 120) return 'b';   // 직접 쓴 글은 기본이 파랑
     return '';
+  };
+  const colorOf = n => {   // 색 + 굵게(B) 밑줄(U) 형광펜(H)
+    let B = +getComputedStyle(n).fontWeight >= 600, U = false, H = false;
+    for (let p = n; p && p !== el; p = p.parentElement) {
+      if (/^(B|STRONG)$/.test(p.nodeName)) B = true;
+      if (p.nodeName === 'U') U = true;
+      const cs = getComputedStyle(p);
+      if (/underline/.test(cs.textDecorationLine || cs.textDecoration || '')) U = true;
+      if (cs.backgroundColor && !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor)) H = true;
+    }
+    return colorBase(n) + (B ? 'B' : '') + (U ? 'U' : '') + (H ? 'H' : '');
   };
   const walk = n => {
     n.childNodes.forEach(ch => {
@@ -1007,8 +1062,15 @@ function fromHtml(el) {
     });
   };
   walk(el);
-  return segs.map(s => s.c && s.t.trim() ? (s.c === 'r' ? '**' : '##') + s.t + (s.c === 'r' ? '**' : '##') : s.t)
-    .join('').replace(/\n+$/, '');
+  return segs.map(s => {
+    if (!s.c || !s.t.trim()) return s.t;
+    const col = s.c[0] === 'r' || s.c[0] === 'b' ? s.c[0] : '', fl = s.c.slice(col ? 1 : 0);
+    let x = s.t;
+    if (fl.includes('H')) x = '==' + x + '==';
+    if (fl.includes('U')) x = '~~' + x + '~~';
+    if (fl.includes('B')) x = '^^' + x + '^^';
+    return col ? (col === 'r' ? '**' : '##') + x + (col === 'r' ? '**' : '##') : x;
+  }).join('').replace(/\n+$/, '');
 }
 
 function splitBooks(saved, books) {
@@ -1078,6 +1140,14 @@ function renderView(j) {
 }
 $('#btnPv').onclick = () => { st.pv = !st.pv; LS.set('pv', st.pv); render(); };
 
+function timeHtml(s, tm, off, ro) {
+  if (!s.time) return '';
+  const [hh, mm] = hm(tm === '' || tm == null ? '' : +tm), em = tm === '' || tm == null, dis = ro ? ' disabled' : '';
+  return `<span class="trow${off ? ' off' : ''}" data-tk="${s.k}Time"><input type="number" inputmode="numeric" min="0" data-h value="${em ? '' : hh}"${dis}>시<input type="number" inputmode="numeric" min="0" max="59" data-m value="${em ? '' : mm}"${dis}>분` +
+    (ro ? '' : `<span class="qs"><button data-add="5">5</button><button data-add="15">15</button><button data-add="30">30</button><button data-add="60">60</button><button class="no${+tm === 0 && !em ? ' on' : ''}" data-none>안함</button><button data-clear>정정</button></span>`) + '</span>';
+}
+const tmTxt = m => m === '' || m == null ? '시간' : +m === 0 ? '안함' : (Math.floor(m / 60) ? Math.floor(m / 60) + '시간' : '') + (m % 60 ? (Math.floor(m / 60) ? ' ' : '') + (m % 60) + '분' : '');
+const EMS = ['·', '😊', '💎', '💯', '❤️', '👍', '✔보충'];
 function renderDay() {
   document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');
   const j = dayCache[dayKey()];
@@ -1085,7 +1155,7 @@ function renderDay() {
   if (st.pv) return renderView(j);
   const f = j.fields || {}, ro = !j.canEdit;
   let h = ro ? '<div class="ro">그제보다 전 날은 보기만 됩니다</div>' : '';
-  h += wbHtml(ro);
+  if (!ro) h += `<div class="tbx" data-v=""><div class="vw vmain"><button class="tg" data-pop="fmt" aria-label="글자 서식"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button data-emo="·" style="font-size:24px;line-height:1">·</button><button class="tg" data-pop="emo">😊</button><button class="wbbtn" data-wbopen>문제집</button></div><div class="vw vfmt"><button class="tg on" data-pop="fmt"><svg width="24" height="24" viewBox="0 0 26 26"><text x="13" y="17" text-anchor="middle" font-size="16" font-weight="800" fill="#222" font-family="sans-serif">가</text><rect x="3" y="21" width="6.5" height="3" rx="1.5" fill="#d93025"/><rect x="9.75" y="21" width="6.5" height="3" rx="1.5" fill="#1a56db"/><rect x="16.5" y="21" width="6.5" height="3" rx="1.5" fill="#222"/></svg></button><button class="cr2" data-c="#d93025">가</button><button class="cb2" data-c="#1a56db">가</button><button data-c="#222222">가</button><button data-fmt="b"><b>B</b></button><button class="u2" data-fmt="u">U</button><button class="h2 sm" data-fmt="h">형광</button></div><div class="vw vemo"><button class="tg on" data-pop="emo" style="font-size:20px;color:#1a56db">‹</button>${['😊', '😢', '💎', '💯', '❤️', '👍'].map(m => `<button data-emo="${m}">${m}</button>`).join('')}<button class="sm" data-emo="✔보충" style="color:#d93025;-webkit-text-fill-color:#d93025">✔보충</button><button class="imp" data-fmt="imp">중요</button></div></div>`;
   secs().forEach(s => {
     if (s.k === 'sched') return;
     const wait = s.books && !j.books;                       // 책 목록 아직 오는 중
@@ -1094,14 +1164,8 @@ function renderDay() {
     const off = s.time && (tm === '' || tm == null || +tm === 0);
     h += `<section class="ps" data-sec="${s.k}"><div class="ph2${off ? ' off' : ''}"><b>${s.t}</b>` +
       (s.books ? `<span class="cnt">${wait ? '' : books.length + '권'}</span>` : '') +
-      (ro ? '' : `<span class="tools"><button data-pic="${s.k}" title="사진">📷</button><button data-emop="${s.k}" title="표시">😊</button><button class="r" data-c="#d93025">가</button><button class="b" data-c="#1a56db">가</button><button class="k" data-c="#222222">가</button></span>` +
-        `<div class="emo" data-emobox="${s.k}" hidden>${['·', '😊', '💎', '💯', '❤️', '👍', '✔보충'].map(m => `<button data-emo="${m}"${m === '·' ? ' style="font-weight:900;font-size:30px;line-height:1;color:#111"' : m === '✔보충' ? ' style="width:auto;padding:0 8px;color:#d93025;font-weight:900;font-size:15px;-webkit-text-fill-color:#d93025"' : ''}>${m}</button>`).join('')}</div>`) + '</div>';
-    if (s.time) {
-      const [hh, mm] = hm(tm === '' || tm == null ? '' : +tm);
-      h += `<div class="trow${off ? ' off' : ''}" data-tk="${s.k}Time"><input type="number" inputmode="numeric" min="0" data-h value="${tm === '' || tm == null ? '' : hh}"${ro ? ' disabled' : ''}>시간
-        <input type="number" inputmode="numeric" min="0" max="59" data-m value="${tm === '' || tm == null ? '' : mm}"${ro ? ' disabled' : ''}>분` +
-        (ro ? '' : `<span class="qs"><button data-add="5">5분</button><button data-add="15">15분</button><button data-add="30">30분</button><button data-add="60">1시간</button><button class="no${+tm === 0 && tm !== '' && tm != null ? ' on' : ''}" data-none>안함</button><button data-clear>정정</button></span>`) + '</div>';
-    }
+      timeHtml(s, tm, off, ro) +
+      (ro ? '' : `<span class="tools"><button data-pic="${s.k}" title="사진">📷</button></span>`) + '</div>';
     const ce = ro ? '' : ' contenteditable="true"';
     if (wait) {
       h += `<div class="ed" style="color:#999">책 목록 불러오는 중…</div>`;
@@ -1114,7 +1178,6 @@ function renderDay() {
       h += `<div class="ed" data-f="${s.k}" data-books="1"${ce} data-ph="${books.length ? '' : '이날 읽은 책이 없습니다'}">${toHtml(sp.extra)}</div>`;
     } else {
       const w = wbRowsHtml(s, f, ro);
-      if (!ro && wbSecs().some(x => x[0] === s.k)) w.html += `<button class="wbplus" data-wbsec="${esc(s.k)}">＋ 문제집</button>`;
       h += w.html + `<div class="ed" data-f="${s.k}"${ce} data-ph="${w.html ? '다른 내용' : '여기에 적어 주세요'}">${toHtml(w.extra)}</div>`;
     }
     const ids = ((j.photos && j.photos[s.k]) || []).map(x => typeof x === 'string' ? { id: x, cap: '' } : x);
@@ -1258,8 +1321,9 @@ function setTime(row, min) {
   row.querySelector('[data-m]').value = mm;
   const none = done && +min === 0;
   row.classList.toggle('off', !done || none);
-  row.previousElementSibling.classList.toggle('off', !done || none);
+  (row.closest('.ph2') || row.previousElementSibling).classList.toggle('off', !done || none);
   const nb = row.querySelector('.no'); if (nb) nb.classList.toggle('on', none);
+  { const ch = row.closest('.ps').querySelector('.tchip'); if (ch) ch.textContent = '⏱ ' + tmTxt(done ? +min : ''); }
   saveField(st.child, st.date, tk, done ? +min : '');
 }
 function rowMin(row) {
@@ -1274,6 +1338,9 @@ $('#list').addEventListener('change', e => {
 // 시간 빠른 단추·글자색·사진 단추
 $('#list').addEventListener('pointerdown', e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pop) { e.preventDefault(); const t = b.closest('.tbx'); t.dataset.v = t.dataset.v === b.dataset.pop ? '' : b.dataset.pop; return; }
+  if (b.dataset.fmt) { e.preventDefault(); applyFmt(b.dataset.fmt); closePops(); return; }
+  if (b.dataset.wbopen !== undefined) { e.preventDefault(); closePops(); openWbAll(); return; }
   const row = b.closest('.trow');
   if (row) {
     e.preventDefault();
@@ -1309,6 +1376,7 @@ $('#list').addEventListener('pointerdown', e => {
     if (b.dataset.emo === '✔보충') document.execCommand('insertHTML', false, '<span style="color:#d93025;font-weight:800">✔보충</span><span style="color:#1a56db">&nbsp;</span>');
     else document.execCommand('insertText', false, b.dataset.emo === '·' ? '· ' : b.dataset.emo);
     const box = b.closest('.emo'); if (box) box.hidden = true;
+    closePops();
     queueSave(ed);
     return;
   }
@@ -1319,9 +1387,46 @@ $('#list').addEventListener('pointerdown', e => {
     if (!ed || sel.isCollapsed) return toast('색을 바꿀 글자를 먼저 골라 주세요');
     document.execCommand('styleWithCSS', false, true);
     document.execCommand('foreColor', false, b.dataset.c);
+    closePops();
     queueSave(ed);
   }
 });
+const closePops = () => document.querySelectorAll('.tbx').forEach(t => { t.dataset.v = ''; });
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.tbx')) closePops();
+});
+function applyFmt(kind) {
+  const sel = window.getSelection();
+  const ed = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest('.ed');
+  if (!ed || !ed.isContentEditable || sel.isCollapsed) return toast('바꿀 글자를 먼저 골라 주세요');
+  const ex = document.execCommand.bind(document);
+  ex('styleWithCSS', false, true);
+  if (kind === 'b') ex('bold');
+  else if (kind === 'u') ex('underline');
+  else if (kind === 'h') { if (!ex('hiliteColor', false, '#fff3a0')) ex('backColor', false, '#fff3a0'); }
+  else if (kind === 'imp') { ex('foreColor', false, '#d93025'); if (!document.queryCommandState('bold')) ex('bold'); if (!document.queryCommandState('underline')) ex('underline'); }
+  else if (kind === 'clr') { ex('removeFormat'); ex('foreColor', false, '#222222'); }
+  queueSave(ed);
+}
+// 문제집: 맨 위 줄 단추 → 모든 과목 문제집을 한 번에 보여 주고 고르기
+$('#list').addEventListener('focusin', e => { const p = e.target.closest && e.target.closest('.ps'); if (p && wbSecs().some(x => x[0] === p.dataset.sec)) st.lastSec = p.dataset.sec; });
+function openWbAll() {
+  const all = wbItems();
+  const body = wbSecs().map(([k, nm]) => {
+    const items = all.filter(x => x.sec === k); if (!items.length) return '';
+    return `<h4 style="margin:10px 0 2px">${esc(nm)}</h4><div class="wbg">${items.map(it => { const e = wbEntry(it);
+      return `<div class="wb" data-pk="${esc(it.id)}">${it.cover ? `<img class="cv" src="${esc(it.cover)}" alt="">` : `<div class="cv">${esc(it.name)}</div>`}` +
+        `<div class="bd${e ? '' : ' gr'}">${esc(e ? e.amt : lastOf(it))}${e ? ' ✓' : ''}</div><div class="nm">${esc(it.name)}</div></div>`; }).join('')}</div>`;
+  }).join('');
+  openSheet(`<h3>문제집</h3>${body || '<p style="color:#888">문제집이 아직 없습니다.</p>'}<div class="acts"><button onclick="closeSheet()">닫기</button><button class="pri" id="wpNew">＋ 새 문제집</button></div>`);
+  document.querySelectorAll('#sheet [data-pk]').forEach(el => el.onclick = () => {
+    const it = all.find(x => x.id === el.dataset.pk); if (!it) return;
+    closeSheet();
+    if (wbEntry(it)) { openWbEntry(it); return; }
+    const amt = lastOf(it); wbPut(it, { amt, memo: '' }); renderDay(); toast(`${it.name} ${amt} ✓`, 1200);
+  });
+  $('#wpNew').onclick = () => openWbEdit(null, st.lastSec || 'math');
+}
 // 사진 넣기·지우기
 let picSec = '';
 $('#list').addEventListener('click', async e => {
@@ -1425,7 +1530,7 @@ function setLast(it, amt) {
 st.wbOrder = LS.get('wbOrder', {});   // 아이별 문제집 순서 (끌어서 바꾼 순서)
 const wbItems = () => { const o = st.wbOrder[st.child] || [], at = id => { const k = o.indexOf(id); return k < 0 ? 9999 : k; };
   return (st.wb[st.child] || []).map((x, i) => [x, i]).sort((a, b) => (at(a[0].id) - at(b[0].id)) || (a[1] - b[1])).map(v => v[0]); };
-const clean = l => String(l).replace(/\*\*|##/g, '').trim();
+const clean = l => String(l).replace(/\*\*|##|\^\^|~~|==/g, '').trim();
 // 한 줄 → { amt, memo } (그 문제집 줄이 아니면 null)
 function wbLine(it, l) {
   const c = clean(l), head = '· ' + it.name;
@@ -1956,7 +2061,7 @@ async function exportMonth() {
   try {
     if (!window.XLSX) await new Promise((ok, no) => { const x = document.createElement('script'); x.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; x.onload = ok; x.onerror = () => no(new Error('엑셀 도구를 받지 못했습니다')); document.head.appendChild(x); });
   } catch (e) { return toast(e.message, 3000); }
-  const kids = [['영인', 'Ella'], ['제인', 'Jane']], rows = [], sum = {}, plain = t => String(t || '').replace(/\*\*|##/g, '').trim();
+  const kids = [['영인', 'Ella'], ['제인', 'Jane']], rows = [], sum = {}, plain = t => String(t || '').replace(/\*\*|##|\^\^|~~|==/g, '').trim();
   let n = 0, fail = 0;
   for (const [kid, nick] of kids) for (const date of days) {
     toast(`엑셀 만드는 중 ${++n}/${kids.length * days.length}`, 60000);
