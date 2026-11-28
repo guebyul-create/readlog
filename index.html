@@ -2404,7 +2404,7 @@ function openEdit(id) {
   const r = st.recs[id]; if (!r) return;
   if (r._tmp) return toast('저장이 끝난 뒤에 고칠 수 있습니다');
   let status = isReading(r) ? '읽는 중' : '읽음', type = r.type, listen = isListen(r);
-  openSheet(`<div class="qtop" style="margin-bottom:8px"><div style="flex:none;width:56px"><div class="ecv" id="eCov">${coverHtml(r.cover)}<span>📷</span></div><div class="ecm" id="eCvm" hidden><button data-cv="cam">촬영</button><button data-cv="alb">앨범</button></div></div><div style="flex:1;min-width:0">
+  openSheet(`<div class="qtop" style="margin-bottom:8px"><div style="flex:none;width:56px"><div class="ecv" id="eCov">${coverHtml(r.cover)}<span>📷</span></div><div class="ecm" id="eCvm" hidden><button data-cv="cam">촬영</button><button data-cv="alb">앨범</button><button data-cv="nv">네이버</button></div></div><div style="flex:1;min-width:0">
       <input id="eTi" class="eti" value="${esc(r.title)}" placeholder="책 제목">
       <input id="eSe" class="ese" value="${esc(r.series)}" placeholder="시리즈">
       <div style="font-size:12px;color:#999;margin-top:3px">${esc([r.author, r.publisher].filter(Boolean).join(' · '))}</div></div></div>
@@ -2433,7 +2433,9 @@ function openEdit(id) {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => ec.addEventListener(ev, () => { if (cvT !== 'long') clearTimeout(cvT); }));
   ec.addEventListener('contextmenu', e => e.preventDefault());
   ec.onclick = () => { if (cvT === 'long') { cvT = null; return; } cvm(); };
-  document.querySelectorAll('#eCvm [data-cv]').forEach(b => b.onclick = () => { coverFor = id; $(b.dataset.cv === 'cam' ? '#coverIn' : '#coverAlb').click(); });
+  document.querySelectorAll('#eCvm [data-cv]').forEach(b => b.onclick = () => {
+    if (b.dataset.cv === 'nv') { window.open('https://search.naver.com/search.naver?where=image&query=' + encodeURIComponent((($('#eTi') && $('#eTi').value) || r.title || '') + ' 책 표지'), '_blank'); toast('이미지를 길게 눌러 저장한 뒤, 돌아와서 앨범에서 고르세요', 4500); return; }
+    coverFor = id; $(b.dataset.cv === 'cam' ? '#coverIn' : '#coverAlb').click(); });
   editCoverId = id;
   $('#eOk').onclick = () => {
     const sf = stFields(listen && type === '영어책', status === '읽는 중', withPage([fl.best ? 'BEST' : '', fl.more ? '확장 요청' : '', memoText(r.memo)].filter(Boolean).join(' '), status === '읽는 중' ? (+$('#eP').value || 0) : 0, fromOf(r)));
