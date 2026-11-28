@@ -366,7 +366,7 @@ body.pvMode #undoBtn{display:none!important}
 <header>
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
-    <div class="tabs"><button data-t="영어책" class="on">영어책</button><button data-t="한글책">한글책</button><button data-t="하루기록">포트폴리오</button></div>
+    <div class="tabs"><button data-t="영어책" class="on">영어책</button><button data-t="한글책">한글책</button><button data-t="하루기록">기록</button></div>
     <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">읽은책</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
@@ -527,6 +527,14 @@ function api1(action, data = {}) {
 
 // 요청을 순서대로 보냄 (실패하면 대기열에 남겨 두었다가 다시 보냄)
 let flushing = false;
+function tinyCover(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => { const h = 100, k = h / im.naturalHeight, c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = h;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.5)); };
+    im.onerror = () => rej(new Error('사진을 줄이지 못했습니다')); im.src = url;
+  });
+}
 async function flush() {
   if (flushing || !st.queue.length || !st.url) return renderPend();
   flushing = true;
@@ -538,15 +546,20 @@ async function flush() {
         const tmp = st.recs[q.tmp];
         delete st.recs[q.tmp];
         if (tmp && tmp._deleted) { st.queue.splice(1, 0, { action: 'remove', data: { id: j.record.id } }); }
-        else { st.recs[j.record.id] = j.record; onSaved(q.tmp, j.record); if (q.after) { Object.assign(j.record, q.after); st.queue.splice(1, 0, { action: 'update', data: { id: j.record.id, fields: q.after } }); } }
+        else { st.recs[j.record.id] = j.record; onSaved(q.tmp, j.record); if (q.after) { Object.assign(j.record, q.after); st.queue.splice(1, 0, { action: 'update', data: { id: j.record.id, fields: q.after } }); }
+          if (q.cover) { j.record.cover = q.cover; st.queue.splice(1, 0, { action: 'update', data: { id: j.record.id, fields: { cover: q.cover } }, optional: 1 }); } }
       }
       st.queue.shift(); st.qErr = ''; save(); render();
     } catch (e) {
       st.qErr = e.message;
       if (/비밀번호|설정/.test(e.message)) { toast(e.message, 3000); break; }
       if (/연결하지 못했|응답이 없습니다/.test(e.message)) break;     // 인터넷·서버 문제: 보관해 두고 나중에 다시
+      if (q.optional && !q.small && /알 수 없는/.test(e.message)) {     // 큰 사진이 안 올라가면 작게 줄여 다시
+        try { q.data.fields.cover = await tinyCover(q.data.fields.cover); q.small = 1; save(); continue; } catch (e2) { }
+      }
       q.tries = (q.tries || 0) + 1;                                   // 서버가 거절한 요청: 세 번 실패하면 빼고 다음으로
       if (q.tries < 3) { save(); break; }
+      if (q.optional) { st.queue.shift(); save(); render(); toast('제목은 저장했습니다. 사진은 올리지 못했어요 (나중에 다시 올려 주세요)', 5000); continue; }
       if (q.action === 'add' && st.recs[q.tmp]) delete st.recs[q.tmp];
       st.queue.shift(); save(); render();
       toast('저장하지 못한 1건을 뺐습니다: ' + e.message, 4000);
@@ -646,7 +659,8 @@ function addBook(isbn, book, after) {
   };
   if (after) Object.assign(st.recs[tmp], after);
   bumpIdle();
-  st.queue.push({ action: 'add', data: { isbn, child: st.child, date: st.date, book: book || null, type: book ? type : undefined }, tmp, after: after || undefined });
+  const bigCover = book && typeof book.cover === 'string' && book.cover.startsWith('data:') && book.cover.length > 1500;
+  st.queue.push({ action: 'add', data: { isbn, child: st.child, date: st.date, book: bigCover ? Object.assign({}, book, { cover: '' }) : (book || null), type: book ? type : undefined }, tmp, after: after || undefined, cover: bigCover ? book.cover : undefined });
   save(); renderPend(); flush();
   render();
   return tmp;
@@ -1997,7 +2011,7 @@ async function setRecCover(recId, f) {
   const r = st.recs[recId]; if (!r) return;
   let cover = ''; try { cover = await smallCover(f); } catch (err) { return toast(err.message, 2500); }
   r.cover = cover; save(); render();
-  enqueue('update', { id: r.id, fields: { cover } });
+  st.queue.push({ action: 'update', data: { id: r.id, fields: { cover } }, optional: 1 }); save(); renderPend(); flush();
   const ec = $('#eCov'); if (ec && $('#modal').classList.contains('on')) { const im = ec.querySelector('img, .ph'); if (im) im.outerHTML = `<img src="${cover}">`; $('#eCvm').hidden = true; }
   toast('표지를 바꿨습니다');
 }
@@ -2147,8 +2161,12 @@ function openFind(q0) {
       if (e.target.closest('.fser')) { showSeries(b, () => { openFind(v); }); return; } pick(b); });
   };
   openSheet(`<div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">제목으로 찾기 <span style="font-size:13px;color:#888">${type}</span></h3><button onclick="closeSheet()" style="font-size:20px;background:none" aria-label="닫기">✕</button></div>
-    <form id="qForm" action="javascript:void(0)"><input id="qT" placeholder="책 제목" enterkeyhint="search" autocomplete="off" style="padding:11px;border:1.5px solid var(--c);border-radius:8px;font-size:16px;width:100%;margin-top:8px"></form>${chips()}<div id="qRes"></div>`);
+    <form id="qForm" action="javascript:void(0)"><input id="qT" placeholder="책 제목" enterkeyhint="search" autocomplete="off" style="padding:11px;border:1.5px solid var(--c);border-radius:8px;font-size:16px;width:100%;margin-top:8px"></form><button id="qOnly" style="margin-top:8px;width:100%;padding:12px;border-radius:10px;background:var(--c);color:#fff;font-weight:700;font-size:16px">이 제목으로 바로 저장</button>${chips()}<div id="qRes"></div>`);
   bind();
+  $('#qOnly').onclick = () => {
+    const v = $('#qT').value.trim(); if (!v) return toast('제목을 적어 주세요');
+    addBook('', { title: v, cover: '', type }, after()); closeSheet(); toast('기록했습니다 · 사진은 나중에 올려도 돼요');
+  };
   let comp = false;
   $('#qT').addEventListener('compositionstart', () => { comp = true; });
   $('#qT').addEventListener('compositionend', () => { comp = false; });
