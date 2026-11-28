@@ -317,6 +317,7 @@ body.pvMode #undoBtn{display:none!important}
 .vs{background:#fff;margin:10px 0;padding:2px 0 8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .vt{margin:0;padding:12px 14px 4px;font-size:18px;font-weight:800;color:var(--c);display:flex;align-items:baseline;gap:8px}
 .vt small{font-size:13px;color:#999;font-weight:700}
+.vt .vtm{color:#555}
 .vn{font-size:15px;line-height:1.55;word-break:break-word;white-space:pre-wrap}
 .vtx{padding:6px 14px;font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .vs .pics{padding-top:6px}
@@ -1131,7 +1132,7 @@ function hm(min) { return min === '' || min == null ? ['', ''] : +min === 0 ? ['
 // ===== 포트폴리오 보기: 입력칸·시간·도구 없이 읽은 책과 공부한 내용만 =====
 st.pv = LS.get('pv', false);
 function renderView(j) {
-  const f = j.fields || {}, skip = { sched: 1, memo: 1 };
+  const f = j.fields || {}, skip = { sched: 1 };
   let h = '', n = 0;
   secs().forEach(s => {
     if (skip[s.k]) return;
@@ -1156,9 +1157,10 @@ function renderView(j) {
       if (w.extra) body += `<div class="vtx">${toHtml(w.extra)}</div>`;
     }
     if (photos.length) body += `<div class="pics">${photos.map(p => `<div class="pic"><img data-pid="${esc(p.id)}" alt="">${p.cap ? `<div class="cap">${esc(p.cap)}</div>` : ''}</div>`).join('')}</div>`;
-    if (!body) return;
+    const tmv = s.time && f[s.k + 'Time'] !== '' && f[s.k + 'Time'] != null && +f[s.k + 'Time'] > 0 ? tmTxt(+f[s.k + 'Time']) : '';
+    if (!body && !tmv) return;
     n++;
-    h += `<section class="vs"><h3 class="vt">${esc(s.books || s.t)}${cnt ? `<small>${cnt}</small>` : ''}</h3>${body}</section>`;
+    h += `<section class="vs"><h3 class="vt">${esc(s.books || s.t)}${cnt ? `<small>${cnt}</small>` : ''}${tmv ? `<small class="vtm">⏱ ${tmv}</small>` : ''}</h3>${body}</section>`;
   });
   if (!n) h = '<div class="empty">이날 기록이 없습니다</div>';
   $('#list').innerHTML = h;
