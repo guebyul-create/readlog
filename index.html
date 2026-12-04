@@ -384,7 +384,7 @@ body.pvMode #undoBtn{display:none!important}
 <header>
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
-    <div class="tabs"><button data-t="영어책" class="on">영어책</button><button data-t="한글책">한글책</button><button data-t="하루기록">기록</button></div>
+    <div class="tabs"><button data-t="독서" class="on">독서</button><button data-t="하루기록">기록</button></div>
     <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">읽은책</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
@@ -439,7 +439,7 @@ const LS = {
 };
 const st = {
   url: LS.get('url', '') || 'https://script.google.com/macros/s/AKfycbxJu-ohdGAQn-OsGMueiFIsLbGfXkMmTmrcxu3ed8n1DXLSn9ozqohWHsun5HxM8EMehg/exec', pw: LS.get('pw', ''),
-  child: LS.get('child', '영인'), type: LS.get('type', '영어책'),
+  child: LS.get('child', '영인'), type: (v => (v === '하루기록' ? v : '독서'))(LS.get('type', '독서')),
   lock: LS.get('lock', '1') !== '0',
   date: today(), days: LS.get('lock', '1') !== '0' ? 2 : 7,
   recs: LS.get('recs', {}),          // id → 기록
@@ -514,6 +514,17 @@ function normIsbn(s) {
   return '';
 }
 function guessType(isbn) { return /^(97889|97911)/.test(isbn) ? '한글책' : '영어책'; }
+// 독서 탭은 한글책·영어책을 한 목록에 같이 보여줌. 책마다 ISBN(없으면 제목의 한글 여부)으로 언어를 자동 판단
+const BTYPES = ['영어책', '한글책'];
+const inTab = r => st.type === '독서' ? BTYPES.includes(r.type) : r.type === st.type;
+const btype = () => '영어책';
+function autoType(isbn, b) {
+  const t = (b && b.title) || '', han = /[가-힣]/.test(t);
+  if (/^(97889|97911)/.test(isbn || '')) return '한글책';
+  if (/^(9780|9781|9798)/.test(isbn || '') && !han) return '영어책';
+  if (han) return '한글책';
+  return isbn ? guessType(isbn) : '영어책';
+}
 
 // ===== 서버 =====
 // 서버 요청: 사파리에서도 막히지 않는 주소 방식(스크립트 불러오기)으로 보냄
@@ -678,7 +689,7 @@ function bumpIdle() {
 }
 // ===== 기록 추가 =====
 function addBook(isbn, book, after) {
-  const type = book ? (book.type || st.type) : guessType(isbn);
+  const type = book ? (book.type || autoType(isbn, book)) : guessType(isbn);
   const dup = Object.values(st.recs).find(r => r.child === st.child && r.date === st.date && !r._deleted &&
     ((isbn && r.isbn === isbn && (!book || !book.title || r.title === book.title)) || (!isbn && book && r.title === book.title)));
   if (dup) { toast(`이미 기록됨: ${dup.title || isbn}`); return null; }
@@ -706,7 +717,7 @@ function onSaved(tmp, rec) {
   }
   if (rec.isbn && isSetTitle(rec.title) && !volOf(rec.title)) { openVol(rec); return; }
   if (!rec.title) toast('책 정보를 못 찾았습니다. 목록에서 눌러 표지를 찍어 주세요', 2500);
-  else if (rec.type !== st.type) toast(`${rec.title} — ${rec.type}으로 기록했습니다`, 2200);
+  
 }
 // ===== 스캔 중 한글/영어 자동 분류 =====
 // 확실한 경우: 한국 ISBN(97889·97911)이면 한글책, 영미 ISBN(9780·9781·9798)이면서 제목에 한글이 없으면 영어책
@@ -758,7 +769,7 @@ function render() {
   $('#btnPv').textContent = st.pv ? '입력' : '보기';
   if (st.type === '하루기록') return renderDay();
   const from = today(st.days - 1);
-  const mine = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && r.type === st.type);
+  const mine = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && inTab(r));
   const shown = mine.filter(r => r.date >= from);
   const byDay = {};
   shown.forEach(r => (byDay[r.date] = byDay[r.date] || []).push(r));
@@ -766,7 +777,9 @@ function render() {
   if (!days.includes(st.date) && st.date >= from) { days.push(st.date); days.sort().reverse(); byDay[st.date] = byDay[st.date] || []; }
   const todayN = mine.filter(r => r.date === today()).length;
   const weekN = mine.filter(r => r.date >= today(6)).length;
-  $('#sum').innerHTML = `<div class="selbar" style="padding:0"><span>오늘 <b>${todayN}</b>권 · 최근 7일 <b>${weekN}</b>권</span>` +
+  const cnt = (f, t) => mine.filter(r => f(r) && r.type === t).length;
+  const lang = st.type === '독서' ? ` <span style="color:#888;font-size:13px">(영어 ${cnt(r => r.date === today(), '영어책')} · 한글 ${cnt(r => r.date === today(), '한글책')})</span>` : '';
+  $('#sum').innerHTML = `<div class="selbar" style="padding:0"><span>오늘 <b>${todayN}</b>권${lang} · 최근 7일 <b>${weekN}</b>권</span>` +
     (st.sel ? '<span style="margin-left:auto;color:var(--c);font-weight:700;font-size:14px">책을 고르세요 (삭제·옮기기)</span>' : '<button id="btnSel">선택</button>') + '</div>';
   document.body.classList.toggle('selMode', !!st.sel);
   renderSelBar();
@@ -784,6 +797,7 @@ function render() {
     list.forEach(r => {
       const tags = [];
       if (r._tmp) tags.push(`<span class="tag wait">${r.title ? '저장 중' : '책 찾는 중'}</span>`);
+      if (st.type === '독서' && !r._tmp) tags.push(`<span class="tag" style="background:${r.type === '한글책' ? '#e8f0ec' : '#e6eefb'}">${r.type === '한글책' ? '한글' : '영어'}</span>`);
       if (r.level) tags.push(`<span class="tag lv">${esc(r.level)}</span>`);
       if (r.field) tags.push(`<span class="tag">${esc(r.sub ? r.field + ' · ' + r.sub : r.field)}</span>`);
       if (!r._tmp && !r.title) tags.push('<span class="tag no">책 정보 없음 · 눌러서 제목 적기</span>');
@@ -832,13 +846,15 @@ async function load() {
   if (st.type === '하루기록') return loadDay(true);
   try {
     const from = today(Math.max(st.days, 7) - 1);
-    const j = await api('list', { child: st.child, type: st.type, from });
+    const js = await Promise.all(BTYPES.map(type => api('list', { child: st.child, type, from })));
     Object.keys(st.recs).forEach(id => {
       const r = st.recs[id];
-      if (!r._tmp && r.child === st.child && r.type === st.type && r.date >= from) delete st.recs[id];
+      if (!r._tmp && r.child === st.child && inTab(r) && r.date >= from) delete st.recs[id];
     });
-    j.records.forEach(r => st.recs[r.id] = r);
-    j.times.forEach(t => st.times[`${t.date}|${t.child}|${t.type}`] = t.minutes);
+    js.forEach(j => {
+      j.records.forEach(r => st.recs[r.id] = r);
+      j.times.forEach(t => st.times[`${t.date}|${t.child}|${t.type}`] = t.minutes);
+    });
     // 휴대폰 보관분은 최근 60일만
     const keep = today(60);
     Object.keys(st.recs).forEach(id => { if (!st.recs[id]._tmp && st.recs[id].date < keep && st.days < 60) delete st.recs[id]; });
@@ -2208,7 +2224,7 @@ async function exportMonth() {
 
 // ===== 제목으로 찾기: 제목 치고 엔터 → 바로 찾기, 없으면 직접 입력. 시리즈 단추로 1권부터 보기 =====
 function openFind(q0) {
-  const type = st.type === '하루기록' ? '영어책' : st.type;
+  const type = btype();
   let rd = false;
   const after = () => rd ? stFields(false, true, '') : undefined;
   const chips = () => `<div class="row" style="gap:6px;margin:8px 0;flex-wrap:wrap"><button class="fchip${rd ? '' : ' on'}" data-s="0">다 읽음</button><button class="fchip${rd ? ' on' : ''}" data-s="1">읽는 중</button><button class="fchip" id="fLis">${type === '영어책' ? '🎧 집중듣기' : '📖 읽는 중'}</button></div>`;
@@ -2223,7 +2239,7 @@ function openFind(q0) {
     const w = [...r.f].map(c => n[c]).filter(Boolean).join('·');
     return r.f ? `<span class="fb ${r.f === 'J' ? 'fj' : 'fy'}">${r.how === 'similar' ? '비슷 ' : ''}${w} 읽음</span>` : '<span class="fb fn">안 읽음</span>'; };
   const pick = b => { const isbn = normIsbn(b.isbn);
-    addBook(isbn, Object.assign({}, b, { type }), after()); closeSheet(); };
+    addBook(isbn, Object.assign({}, b, { type: autoType(isbn, b) }), after()); closeSheet(); };
   const item = (b, i, ser) => `<div class="res" data-i="${i}">${coverHtml(b.cover)}<div style="flex:1;min-width:0"><b>${esc(b.title)}</b>
       <div style="font-size:13px;color:#888">${esc([b.series, b.author, b.publisher].filter(Boolean).join(' · '))}</div><div style="margin-top:4px">${badge(b)}${!ser && b.series ? `<button class="fser" data-se="${i}">시리즈</button>` : ''}</div></div></div>`;
   const volNo = b => { const t = String(b.series || '') + ' ' + String(b.title || '');
@@ -2287,7 +2303,7 @@ const FIELDS = ['문학', '사회', '과학', '수학', '인물', '예술', '그
 function openQuick(opt) {
   opt = opt && !opt.target ? opt : {};
   if (!opt.cover && !opt.preset) return openFind();
-  const type = st.type === '하루기록' ? '영어책' : st.type;
+  const type = btype();
   openSheet(`<div class="qtop">${opt.cover ? `<img src="${opt.cover}">` : '<div class="ph"></div>'}
       <div style="flex:1"><h3 style="margin:0 0 6px">${opt.cover ? '표지 촬영' : '제목 입력'} <span style="font-size:13px;color:#888">${type}</span></h3>
       <input id="qT" placeholder="책 제목" enterkeyhint="done" style="padding:10px;border:1px solid #ccc;border-radius:8px;font-size:16px;width:100%"></div></div>
@@ -2305,7 +2321,7 @@ function openQuick(opt) {
   setTimeout(() => T.focus(), 80);
   document.querySelectorAll('.chips2 [data-l]').forEach(b => b.onclick = () => L.value = b.dataset.l);
   document.querySelectorAll('.chips2 [data-f]').forEach(b => b.onclick = () => F.value = b.dataset.f);
-  const extra = () => ({ type, level: L.value.trim(), field: F.value.trim() });
+  const extra = () => ({ type: autoType('', { title: T.value }), level: L.value.trim(), field: F.value.trim() });
   let qst = opt.preset ? '읽는 중' : '읽음';
   const qsb = document.querySelectorAll('#qSt button'), paintQ = () => { qsb.forEach(b => b.classList.toggle('on', b.dataset.v === qst)); $('#qPw').style.display = qst === '읽는 중' ? 'inline' : 'none'; };
   qsb.forEach(b => b.onclick = () => { qst = b.dataset.v; paintQ(); if (qst === '읽는 중') $('#qP').focus(); }); paintQ();
@@ -2331,7 +2347,7 @@ function openQuick(opt) {
         : '<p>찾는 책이 없습니다. 위에 적은 그대로 <b>저장</b>을 누르세요.</p>';
       document.querySelectorAll('#qRes .res').forEach(el => el.onclick = () => {
         const b = j.items[+el.dataset.i], x = extra();
-        addBook(normIsbn(b.isbn), Object.assign({}, b, { type, level: x.level || b.level, field: x.field || b.field }), after());
+        addBook(normIsbn(b.isbn), Object.assign({}, b, { type: autoType(normIsbn(b.isbn), b), level: x.level || b.level, field: x.field || b.field }), after());
         closeSheet();
       });
     } catch (e) { $('#qRes').innerHTML = `<p style="color:#c62828">${esc(e.message)}</p>`; }
@@ -2339,12 +2355,12 @@ function openQuick(opt) {
 }
 
 // ===== 읽는 중인 책: 목록에서 골라 오늘 읽은 쪽까지 이어서 적기 =====
-const rtype = () => st.type === '하루기록' ? '영어책' : st.type;
+const rtype = () => null;   // 독서 탭: 한글·영어 모두
 const bookKey = r => (r.isbn ? r.isbn + '|' : '') + String(r.title || '').trim();
 function readingList() {
   const last = {};
   Object.values(st.recs).forEach(r => {
-    if (r._deleted || r.child !== st.child || r.type !== rtype() || !r.title) return;
+    if (r._deleted || r.child !== st.child || !BTYPES.includes(r.type) || !r.title) return;
     const k = bookKey(r), o = last[k];
     if (!o || r.date > o.date || (r.date === o.date && String(r.created) > String(o.created))) last[k] = r;
   });
@@ -2376,8 +2392,8 @@ function openReading() {
   };
   paint(); RC.load().then(() => { if ($('#rdL')) paint(); });
   const child = st.child, type = rtype();
-  api('list', { child, type, from: today(59) }).then(j => {
-    j.records.forEach(r => { if (!st.recs[r.id]) st.recs[r.id] = r; });
+  Promise.all(BTYPES.map(t => api('list', { child, type: t, from: today(59) }))).then(js => {
+    js.forEach(j => j.records.forEach(r => { if (!st.recs[r.id]) st.recs[r.id] = r; }));
     if ($('#rdL') && child === st.child && type === rtype()) paint();
   }).catch(() => { });
 }
@@ -2548,7 +2564,7 @@ $('#list').addEventListener('click', e => {
   if (fd && !e.target.closest('[data-all]')) { const d = fd.dataset.fold; st.openDays.has(d) ? st.openDays.delete(d) : st.openDays.add(d); render(); return; }
   const all = e.target.closest('[data-all]');
   if (all && st.sel) {
-    const ids = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && r.type === st.type && r.date === all.dataset.all).map(r => r.id);
+    const ids = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && inTab(r) && r.date === all.dataset.all).map(r => r.id);
     const on = ids.every(id => st.sel.has(id));
     ids.forEach(id => on ? st.sel.delete(id) : st.sel.add(id)); render(); return;
   }
