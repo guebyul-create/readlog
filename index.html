@@ -87,6 +87,12 @@ main{padding:0 0 calc(110px + env(safe-area-inset-bottom))}
 #scan .it{flex:none;width:64px;text-align:center;font-size:11px;color:#ddd}
 #scan .it img,#scan .it .ph{width:64px;height:88px;border-radius:4px;display:block;background:#333}
 #scan .it span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:3px}
+#scan .it.chk{width:96px}
+#scan .it.chk img,#scan .it.chk .ph{outline:2px solid #ffb300}
+#scan .it .lg{display:flex;gap:4px;justify-content:center;margin-top:4px}
+#scan .it .lg i{font-style:normal;background:#2e7d32;color:#fff;border-radius:8px;padding:2px 8px;font-size:11px;font-weight:700}
+#scan .it .lg button{flex:1;min-height:36px;border-radius:8px;background:#fff;color:#000;font-size:13px;font-weight:700;border:0}
+#scan .cnt .cw{color:#ffb300;font-weight:700;margin-left:8px}
 /* 팝업 */
 .modal{position:fixed;inset:0;z-index:30;background:#0007;display:none;align-items:flex-end}
 .modal.on{display:flex}
@@ -414,7 +420,7 @@ body.pvMode #undoBtn{display:none!important}
     <div class="top"><div class="who" id="scanWho"></div><button id="btnTorch" style="display:none">손전등</button><button id="btnDone">완료</button></div>
     <div class="msg" id="scanMsg">바코드를 네모 안에 비춰 주세요</div>
   </div>
-  <div class="strip"><div class="cnt">이번에 찍은 책 <b id="scanCnt">0</b>권</div><div class="list" id="scanList"></div></div>
+  <div class="strip"><div class="cnt">이번에 찍은 책 <b id="scanCnt">0</b>권<span class="cw" id="scanChk"></span></div><div class="list" id="scanList"></div></div>
 </div>
 
 <!-- 팝업 -->
@@ -696,10 +702,45 @@ function onSaved(tmp, rec) {
   if (el) {
     el.dataset.id = rec.id;
     el.innerHTML = coverHtml(rec.cover) + `<span>${esc(rec.title || '정보 없음')}</span>`;
+    langTag(el, rec);
   }
   if (rec.isbn && isSetTitle(rec.title) && !volOf(rec.title)) { openVol(rec); return; }
   if (!rec.title) toast('책 정보를 못 찾았습니다. 목록에서 눌러 표지를 찍어 주세요', 2500);
   else if (rec.type !== st.type) toast(`${rec.title} — ${rec.type}으로 기록했습니다`, 2200);
+}
+// ===== 스캔 중 한글/영어 자동 분류 =====
+// 확실한 경우: 한국 ISBN(97889·97911)이면 한글책, 영미 ISBN(9780·9781·9798)이면서 제목에 한글이 없으면 영어책
+// 그 밖(제목 못 찾음, 일본·중국·프랑스 등 다른 나라 ISBN, 직접 입력)은 '확인 필요' → 책 아래 한글/영어 단추로 한 번만 누르면 됨
+function typeSure(rec) {
+  const i = String(rec.isbn || ''), hangul = /[가-힣]/.test(rec.title || '');
+  if (!rec.title) return false;
+  if (/^(97889|97911)/.test(i)) return true;
+  if (/^(9780|9781|9798)/.test(i) && !hangul) return true;
+  return false;
+}
+function scanChkCount() {
+  const n = document.querySelectorAll('#scanList .it.chk').length;
+  const e = $('#scanChk'); if (e) e.textContent = n ? `· 확인 필요 ${n}권` : '';
+  return n;
+}
+function langTag(el, rec) {
+  const old = el.querySelector('.lg'); if (old) old.remove();
+  const box = document.createElement('div'); box.className = 'lg';
+  const sure = typeSure(rec);
+  el.classList.toggle('chk', !sure);
+  if (sure) box.innerHTML = `<i>${rec.type === '한글책' ? '한글' : '영어'}</i>`;
+  else {
+    box.innerHTML = '<button data-ty="한글책">한글</button><button data-ty="영어책">영어</button>';
+    box.querySelectorAll('button').forEach(b => b.onclick = ev => { ev.stopPropagation(); setScanType(rec.id, b.dataset.ty, el); });
+  }
+  el.appendChild(box); scanChkCount();
+}
+function setScanType(id, type, el) {
+  const r = st.recs[id]; if (!r) return;
+  if (r.type !== type) { r.type = type; save(); enqueue('update', { id, fields: { type } }); }
+  el.classList.remove('chk');
+  const box = el.querySelector('.lg'); if (box) box.innerHTML = `<i>${type === '한글책' ? '한글' : '영어'}</i>`;
+  scanChkCount(); render();
 }
 function coverHtml(src) {
   return src ? `<img src="${esc(src)}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">` : '<div class="ph"></div>';
@@ -831,7 +872,7 @@ async function startScan() {
   try { makeDetector(); } catch (e) { return toast(e.message, 3000); }
   $('#scan').classList.add('on');
   $('#scanWho').textContent = scanFor ? '문제집 바코드' : checkMode ? '읽은 책 확인' : `${st.child} · ${st.date === today() ? '오늘' : st.date}`;
-  scanCount = 0; $('#scanCnt').textContent = '0'; $('#scanList').innerHTML = '';
+  scanCount = 0; $('#scanCnt').textContent = '0'; $('#scanList').innerHTML = ''; scanChkCount();
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
     const v = $('#video'); v.srcObject = stream; await v.play();
@@ -2488,7 +2529,11 @@ $('#btnToday').onclick = () => { st.date = today(); afterDate(); };
 $('.dmain').addEventListener('click', e => { const i = $('#recDate'); if (e.target === i) return; try { i.showPicker(); } catch (er) { i.focus(); i.click(); } });
 $('#btnScan').onclick = startScan;
 $('#btnChk').onclick = () => { checkMode = true; startScan(); };
-$('#btnDone').onclick = stopScan;
+$('#btnDone').onclick = () => {
+  const n = document.querySelectorAll('#scanList .it.chk').length;
+  stopScan();
+  if (n) toast(`한글/영어 확인이 안 된 책이 ${n}권 있어요. 목록에서 책을 눌러 바꿀 수 있어요`, 4000);
+};
 $('#btnTorch').onclick = async () => {
   try { torchOn = !torchOn; await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: torchOn }] }); } catch (e) { toast('손전등을 켤 수 없습니다'); }
 };
