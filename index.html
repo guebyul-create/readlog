@@ -577,13 +577,43 @@ function tinyCover(url, H, Q) {
     im.onerror = () => rej(new Error('사진을 줄이지 못했습니다')); im.src = url;
   });
 }
+// 다시 보내기 전에: 서버에 같은 날·같은 아이·같은 책이 이미 있으면 그 기록을 가져다 씀
+async function findSaved(q) {
+  const d = q.data, bk = d.book || {};
+  const js = await Promise.all(BTYPES.map(type => api('list', { child: d.child, type, from: d.date })));
+  for (const j of js) for (const r of (j.records || [])) {
+    if (r.child === d.child && r.date === d.date && !r._deleted &&
+      ((d.isbn && r.isbn === d.isbn && (!bk.title || r.title === bk.title)) || (!d.isbn && bk.title && r.title === bk.title))) return r;
+  }
+  return null;
+}
+// 이미 쌓인 중복 정리: 같은 아이·같은 날·같은 책(ISBN+제목)이 여러 줄이면 맨 처음 것만 남기고 지움
+function dedupeRecs() {
+  const seen = {}, drop = [];
+  Object.values(st.recs).filter(r => !r._tmp && !r._deleted && r.child === st.child)
+    .sort((a, b) => String(a.created || '').localeCompare(String(b.created || '')) || String(a.id).localeCompare(String(b.id)))
+    .forEach(r => {
+      if (!r.isbn && !r.title) return;
+      const k = [r.child, r.date, r.isbn || '', r.title || ''].join('|');
+      if (seen[k]) drop.push(r.id); else seen[k] = 1;
+    });
+  drop.forEach(id => {
+    if (st.queue.some(q => q.action === 'remove' && q.data.id === id)) return;
+    delete st.recs[id]; st.queue.push({ action: 'remove', data: { id } });
+  });
+  if (drop.length) { save(); renderPend(); flush(); toast(`중복 기록 ${drop.length}건을 정리했습니다`, 3000); }
+}
 async function flush() {
   if (flushing || !st.queue.length || !st.url) return renderPend();
   flushing = true;
   while (st.queue.length) {
     const q = st.queue[0];
     try {
-      const j = await post(q.action, q.data);
+      let j;
+      // 같은 책이 시트에 여러 번 쌓이던 문제: 서버 답이 늦거나 끊겨서 다시 보낼 때, 서버가 이미 저장했을 수 있음.
+      // 한 번 보낸 적 있는 '추가'는 다시 보내기 전에 서버에 같은 책이 있는지 먼저 확인
+      if (q.action === 'add' && q.sent) { const f = await findSaved(q); if (f) j = { ok: true, record: f }; }
+      if (!j) { if (q.action === 'add') { q.sent = 1; save(); } j = await post(q.action, q.data); }
       if (q.action === 'add') {
         const tmp = st.recs[q.tmp];
         delete st.recs[q.tmp];
@@ -858,6 +888,7 @@ async function load() {
     // 휴대폰 보관분은 최근 60일만
     const keep = today(60);
     Object.keys(st.recs).forEach(id => { if (!st.recs[id]._tmp && st.recs[id].date < keep && st.days < 60) delete st.recs[id]; });
+    dedupeRecs();
     save(); render();
   } catch (e) { if (Object.keys(st.recs).length) saveSt('연결이 느려 보관된 목록을 보여 줍니다'); else toast(e.message, 2500); }
 }
