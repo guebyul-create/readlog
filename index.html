@@ -182,6 +182,19 @@ body.planMode main{padding-bottom:40px}
 .plr .ti{font-weight:700;line-height:1.3}
 .plr .me{font-size:13px;color:var(--sub);margin-top:3px}
 .plr.rd .ti,.plr.rd .me{opacity:.45}
+.lb{margin-top:5px;font-size:13px;color:#555;line-height:1.5}
+.lb .cn{display:inline-block;font-weight:800;font-size:15px;color:#222;background:#fff8e1;border:1px solid #ffe082;border-radius:6px;padding:1px 7px;margin-right:6px;letter-spacing:.2px}
+.lb .ok{color:#2e7d32;font-weight:700}.lb .out{color:#e65100;font-weight:700}.lb .no{color:#999}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#e8eaf6;color:#3949ab;margin:2px 4px 0 0}
+.ilr{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;background:#fff;border-bottom:1px solid #f0f0f0}
+.ilr .ck{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #ccc;background:#fff;color:#fff;font-size:17px;font-weight:800;margin-top:1px}
+.ilr.dn .ck{background:var(--c);border-color:var(--c)}
+.ilr.dn .b{opacity:.45}
+.ilr .b{flex:1;min-width:0}.ilr .ti{font-weight:700;line-height:1.3}.ilr .me{font-size:13px;color:var(--sub);margin-top:2px}
+.ilr .go{flex:none;align-self:center;padding:10px 12px;border-radius:10px;background:var(--c);color:#fff;font-weight:700;font-size:14px;text-decoration:none}
+.ilh{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ilh button{padding:6px 11px;border-radius:14px;background:#f0f0f0;font-size:13px;font-weight:700;color:#666}
+.ilh button.on{background:#3949ab;color:#fff}
 body.dayMode .bottom,body.dayMode .sum,body.dayMode .pend{display:none}
 body.dayMode main{padding-bottom:60px}
 .tb{position:sticky;top:var(--hh,0);z-index:4;display:flex;gap:6px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
@@ -412,7 +425,7 @@ body.pvMode #undoBtn{display:none!important}
 <header>
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
-    <div class="tabs"><button data-t="독서" class="on">읽은책</button><button data-t="읽을책">읽을책</button></div>
+    <div class="tabs"><button data-t="독서" class="on">읽은책</button><button data-t="읽을책">읽을책</button><button data-t="상호대차">상호대차</button></div>
     <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">책확인</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
@@ -467,7 +480,7 @@ const LS = {
 };
 const st = {
   url: LS.get('url', '') || 'https://script.google.com/macros/s/AKfycbxJu-ohdGAQn-OsGMueiFIsLbGfXkMmTmrcxu3ed8n1DXLSn9ozqohWHsun5HxM8EMehg/exec', pw: LS.get('pw', ''),
-  child: LS.get('child', '영인'), type: (v => (v === '읽을책' ? v : '독서'))(LS.get('type', '독서')),
+  child: LS.get('child', '영인'), type: (v => (v === '읽을책' || v === '상호대차' ? v : '독서'))(LS.get('type', '독서')),
   lock: LS.get('lock', '1') !== '0',
   date: today(), days: LS.get('lock', '1') !== '0' ? 2 : 7,
   recs: LS.get('recs', {}),          // id → 기록
@@ -822,8 +835,8 @@ function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === st.type));
   $('#recDate').value = st.date;
   renderDate();
-  document.body.classList.toggle('planMode', st.type === '읽을책');
-  if (st.type === '읽을책') return renderPlan();
+  document.body.classList.toggle('planMode', st.type === '읽을책' || st.type === '상호대차');
+  if (st.type === '읽을책' || st.type === '상호대차') return renderPlan();
   const from = today(st.days - 1);
   const mine = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && inTab(r));
   const shown = mine.filter(r => r.date >= from);
@@ -899,7 +912,7 @@ function afterDate() {
 // ===== 서버에서 목록 받기 =====
 async function load() {
   if (!st.url) return;
-  if (st.type === '읽을책') return;
+  if (st.type === '읽을책' || st.type === '상호대차') return;
   try {
     const from = today(Math.max(st.days, 7) - 1);
     const js = await Promise.all(BTYPES.map(type => api('list', { child: st.child, type, from })));
@@ -2600,6 +2613,23 @@ const WLV = { 영인: ['JK4', 'JK5'], 제인: ['JK2', 'JK3'] };
 const WDEF = { 영인: 'JK4', 제인: 'JK3' };
 const PL = { lv: LS.get('wlv', {}), m: 0, w: 0 };
 function plNow() { const k = new Date(Date.now() + 9 * 3600e3); return { m: k.getUTCMonth() + 1, w: Math.min(4, Math.floor((k.getUTCDate() - 1) / 7) + 1) }; }
+const LB = { d: null, p: null,
+  load() { if (LB.d) return Promise.resolve(LB.d);
+    return LB.p || (LB.p = fetch('lib.json').then(r => r.json()).then(j => { LB.d = j.d; return LB.d; }).catch(() => { LB.p = null; return LB.d = {}; })); } };
+const LDONE = LS.get('illdone', {});   // 책 키 → 신청 표시한 날짜
+const libOf = t => (LB.d || {})[RC.nk(t)];
+const gdUrl = t => 'https://www.gdlibrary.or.kr/portal/menu/38/book/search/collection?searchType=normal&tabSearch=false&form_code=&media_code=&doc_type=&sortField=score&sortOrder=desc&display=10&searchInput=' + encodeURIComponent(String(t).split(/[:：]/)[0].replace(/\(.*?\)/g, ' ').trim()) + '&title=&author=&publisher=&isbn=&keyword=&pub_year_from=&pub_year_to=&lib_type=&manage_code=&smart_manage_code=&small_manage_code=';
+const ilNames = e => (e && e[3] || []).join('·');
+// 읽을책 줄 아래 한 줄: 강동중앙 청구기호 · 상태 · 상호대차 가능 도서관
+function libLine(t) {
+  const e = libOf(t); if (!e) return '';
+  const [c, s, r, il, k] = e, kk = k ? ' <span class="tag re">제목만 일치·확인</span>' : '';
+  const dt = r ? r.replace(/^\d{4}\//, '') : '';
+  if (s === 'A') return `<div class="lb"><span class="cn">${esc(c)}</span><span class="ok">중앙 대출가능</span>${kk}</div>`;
+  if (s === 'O') return `<div class="lb"><span class="cn">${esc(c)}</span><span class="out">중앙 대출중${dt ? ' (~' + esc(dt) + ')' : ''}</span>${il.length ? ' · 상호대차 ' + esc(ilNames(e)) : ''}${kk}</div>`;
+  if (s === 'X') return `<div class="lb"><span class="cn">${esc(c)}</span><span class="out">중앙 이용불가</span>${il.length ? ' · 상호대차 ' + esc(ilNames(e)) : ''}${kk}</div>`;
+  return `<div class="lb"><span class="no">중앙 없음</span>${il.length ? ' · <b style="color:#3949ab">상호대차 ' + esc(ilNames(e)) + '</b>' : ' · 구립 상호대차 가능 도서관 없음'}${kk}</div>`;
+}
 // 읽음: 시트의 ● 표시 + 읽은책 목록(readbooks.json) 제목 일치. 비슷한 제목은 '읽음?'으로만 표시
 function plRead(b, code) {
   const r = RC.find('', b[3]);
@@ -2608,40 +2638,79 @@ function plRead(b, code) {
 }
 function renderPlan() {
   const kid = st.child, code = kid === '영인' ? 'Y' : 'J', oname = kid === '영인' ? '제인' : '영인', ocode = kid === '영인' ? 'J' : 'Y';
-  if (!PL.m) { const n = plNow(); PL.m = n.m; PL.w = n.w; }
-  if (!WK.d || !RC.d) { $('#list').innerHTML = '<div class="empty">위클리 플랜 불러오는 중…</div>';
-    Promise.all([WK.load(), RC.load()]).then(() => { if (st.type === '읽을책') renderPlan(); }); return; }
+  const ill = st.type === '상호대차';
+  if (!PL.m) { const n = plNow(); PL.m = n.m; PL.w = n.w; PL.iw = 0; }
+  if (!WK.d || !RC.d || !LB.d) { $('#list').innerHTML = '<div class="empty">위클리 플랜 불러오는 중…</div>';
+    Promise.all([WK.load(), RC.load(), LB.load()]).then(() => { if (st.type === '읽을책' || st.type === '상호대차') renderPlan(); }); return; }
   const lvs = WLV[kid], lv = lvs.includes(PL.lv[kid]) ? PL.lv[kid] : WDEF[kid];
   const rows = ((WK.d[lv] || {})[PL.m] || []).map(b => ({ b, me: plRead(b, code), ot: plRead(b, ocode) }));
   const wkS = w => { const a = rows.filter(x => x.b[0] === w); return { n: a.length, r: a.filter(x => x.me === 1).length }; };
   const now = plNow(), mS = { n: rows.length, r: rows.filter(x => x.me === 1).length };
   const pct = (r, n) => n ? Math.round(r / n * 100) : 0;
-  let h = `<div class="plh"><div class="plchips">${lvs.map(v => `<button data-pa="lv" data-v="${v}" class="${v === lv ? 'on' : ''}">${v}</button>`).join('')}</div>
-    <div class="plmon"><button data-pa="m" data-v="-1" aria-label="이전 달">‹</button><b>${PL.m}월 위클리</b><button data-pa="m" data-v="1" aria-label="다음 달">›</button></div>
+  const head = `<div class="plchips">${lvs.map(v => `<button data-pa="lv" data-v="${v}" class="${v === lv ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="plmon"><button data-pa="m" data-v="-1" aria-label="이전 달">‹</button><b>${PL.m}월 ${ill ? '상호대차' : '위클리'}</b><button data-pa="m" data-v="1" aria-label="다음 달">›</button></div>`;
+  if (!ill) {
+    var h = `<div class="plh">${head}
     <div class="plbar"><i style="width:${pct(mS.r, mS.n)}%"></i></div>
     <div class="plbt"><span>${PL.m}월 전체 ${mS.n}권</span><span>읽음 <b>${mS.r}</b> · 남음 <b>${mS.n - mS.r}</b></span></div>
     <div class="plwk">${[1, 2, 3, 4].map(w => { const s = wkS(w); return `<button data-pa="w" data-v="${w}" class="${w === PL.w ? 'on' : ''}${PL.m === now.m && w === now.w ? ' cur' : ''}"><span>${w}주</span><div class="mb"><i style="width:${pct(s.r, s.n)}%"></i></div><small>${s.r}/${s.n}</small></button>`; }).join('')}</div></div>`;
-  const wk = rows.filter(x => x.b[0] === PL.w);
-  if (!wk.length) h += '<div class="empty">이 달 플랜이 없습니다</div>';
-  [1, 2, 3].forEach(p => {
-    const a = wk.filter(x => x.b[1] === p); if (!a.length) return;
-    h += `<div class="day"><span>${lv} · ${PL.m}월 ${PL.w}주차 · Plan ${p}</span><span class="n">${a.filter(x => x.me === 1).length}/${a.length}권</span></div>`;
-    a.forEach(x => {
-      const b = x.b, tags = [];
-      if (b[2]) tags.push(`<span class="tag lv">${esc(b[2].replace(/\//g, ' · '))}</span>`);
-      if (x.me === 2) tags.push('<span class="tag re">읽음? 비슷한 제목</span>');
-      if (x.ot === 1 && x.me !== 1) tags.push(`<span class="tag">${oname} 읽음</span>`);
-      h += `<div class="plr${x.me === 1 ? ' rd' : ''}"><div class="ck">${x.me === 1 ? '✓' : ''}</div><div class="b"><div class="ti">${esc(b[3])}</div>
-        <div class="me">${esc([b[4], b[5]].filter(Boolean).join(' · '))}</div><div>${tags.join('')}</div></div></div>`;
+    const wk = rows.filter(x => x.b[0] === PL.w);
+    if (!wk.length) h += '<div class="empty">이 달 플랜이 없습니다</div>';
+    [1, 2, 3].forEach(p => {
+      const a = wk.filter(x => x.b[1] === p); if (!a.length) return;
+      h += `<div class="day"><span>${lv} · ${PL.m}월 ${PL.w}주차 · Plan ${p}</span><span class="n">${a.filter(x => x.me === 1).length}/${a.length}권</span></div>`;
+      a.forEach(x => {
+        const b = x.b, tags = [];
+        if (b[2]) tags.push(`<span class="tag lv">${esc(b[2].replace(/\//g, ' · '))}</span>`);
+        if (x.me === 2) tags.push('<span class="tag re">읽음? 비슷한 제목</span>');
+        if (x.ot === 1 && x.me !== 1) tags.push(`<span class="tag">${oname} 읽음</span>`);
+        h += `<div class="plr${x.me === 1 ? ' rd' : ''}"><div class="ck">${x.me === 1 ? '✓' : ''}</div><div class="b"><div class="ti">${esc(b[3])}</div>
+          <div class="me">${esc([b[4], b[5]].filter(Boolean).join(' · '))}</div>${libLine(b[3])}<div>${tags.join('')}</div></div></div>`;
+      });
     });
+    $('#list').innerHTML = h; return;
+  }
+  // ===== 상호대차: 중앙에 바로 없는 책 중 다른 구립도서관에서 당겨올 수 있는 책 =====
+  const seen = new Set(), need = [], here = [], none = [], unk = [];
+  rows.forEach(x => {
+    const k = RC.nk(x.b[3]); if (seen.has(k)) return; seen.add(k);
+    if (x.me === 1) return;                                  // 이미 읽은 책은 뺌
+    const e = libOf(x.b[3]); x.k = k; x.e = e;
+    if (!e) unk.push(x); else if (e[1] === 'A') here.push(x); else if (e[3].length) need.push(x); else none.push(x);
   });
+  const inWk = x => !PL.iw || x.b[0] === PL.iw;
+  const brs = {}; need.filter(inWk).forEach(x => x.e[3].forEach(n => brs[n] = (brs[n] || 0) + 1));
+  const brOrder = Object.keys(brs).sort((a, b) => brs[b] - brs[a]);
+  if (PL.br && !brs[PL.br]) PL.br = '';
+  const list = need.filter(x => inWk(x) && (!PL.br || x.e[3].includes(PL.br)));
+  const doneN = list.filter(x => LDONE[x.k]).length;
+  var h = `<div class="plh">${head}
+    <div class="plwk"><button data-pa="w" data-v="0" class="${!PL.iw ? 'on' : ''}"><span>전체</span><small>${need.length}권</small></button>${[1, 2, 3, 4].map(w => `<button data-pa="w" data-v="${w}" class="${w === PL.iw ? 'on' : ''}${PL.m === now.m && w === now.w ? ' cur' : ''}"><span>${w}주</span><small>${need.filter(x => x.b[0] === w).length}권</small></button>`).join('')}</div>
+    <div class="ilh"><button data-pa="br" data-v="" class="${!PL.br ? 'on' : ''}">전체 도서관</button>${brOrder.map(n => `<button data-pa="br" data-v="${n}" class="${PL.br === n ? 'on' : ''}">${n} ${brs[n]}</button>`).join('')}</div></div>`;
+  h += `<div class="day"><span>상호대차 신청할 책</span><span class="n">${list.length}권 · 신청 표시 ${doneN}</span></div>`;
+  if (!list.length) h += '<div class="empty">상호대차로 당길 책이 없습니다</div>';
+  list.forEach(x => {
+    const b = x.b, e = x.e, dn = !!LDONE[x.k];
+    h += `<div class="ilr${dn ? ' dn' : ''}"><button class="ck" data-pa="dn" data-v="${x.k}" aria-label="신청 표시">${dn ? '✓' : ''}</button><div class="b"><div class="ti">${esc(b[3])}</div>
+      <div class="me">${esc([b[5], b[0] + '주 Plan ' + b[1]].filter(Boolean).join(' · '))}</div>
+      <div>${e[3].map(n => `<span class="chip">${esc(n)}</span>`).join('')}${e[1] === 'O' ? `<span class="tag re">중앙 대출중${e[2] ? ' ~' + esc(e[2]) : ''}</span>` : ''}${e[4] ? '<span class="tag re">제목만 일치·확인</span>' : ''}</div></div>
+      <a class="go" href="${gdUrl(b[3])}" target="_blank" rel="noopener">신청 ↗</a></div>`;
+  });
+  const here2 = here.filter(inWk).sort((a, b) => a.e[0].localeCompare(b.e[0], 'ko', { numeric: true }));
+  if (here2.length) { h += `<div class="day"><span>중앙에서 바로 대출 (청구기호순)</span><span class="n">${here2.length}권</span></div>`;
+    here2.forEach(x => { h += `<div class="plr"><div class="ck"></div><div class="b"><div class="ti">${esc(x.b[3])}</div>${libLine(x.b[3])}</div></div>`; }); }
+  const rest = none.concat(unk).filter(inWk);
+  if (rest.length) { h += `<div class="day"><span>구립 소장 없음 · 조회 안 됨</span><span class="n">${rest.length}권</span></div>`;
+    rest.forEach(x => { h += `<div class="ilr"><div class="b"><div class="ti">${esc(x.b[3])}</div><div class="me">${esc(x.b[5] || '')} · ${x.e ? '구립 상호대차 가능 도서관 없음' : '청구기호 조회 안 됨'}</div></div><a class="go" style="background:#9e9e9e" href="${gdUrl(x.b[3])}" target="_blank" rel="noopener">검색 ↗</a></div>`; }); }
   $('#list').innerHTML = h;
 }
 function planAct(el) {
-  const a = el.dataset.pa, v = el.dataset.v;
+  const a = el.dataset.pa, v = el.dataset.v, ill = st.type === '상호대차';
   if (a === 'lv') { PL.lv[st.child] = v; LS.set('wlv', PL.lv); }
-  else if (a === 'm') { PL.m = ((PL.m - 1 + (+v) + 12) % 12) + 1; const n = plNow(); PL.w = PL.m === n.m ? n.w : 1; }
-  else if (a === 'w') PL.w = +v;
+  else if (a === 'm') { PL.m = ((PL.m - 1 + (+v) + 12) % 12) + 1; const n = plNow(); PL.w = PL.m === n.m ? n.w : 1; PL.iw = 0; }
+  else if (a === 'w') { if (ill) PL.iw = +v; else PL.w = +v; }
+  else if (a === 'br') PL.br = v;
+  else if (a === 'dn') { if (LDONE[v]) delete LDONE[v]; else LDONE[v] = today(); LS.set('illdone', LDONE); }
   renderPlan();
 }
 
