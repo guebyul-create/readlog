@@ -154,6 +154,34 @@ body.selMode .bottom .scan,body.selMode .bottom .side{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .chips button{padding:7px 10px;border-radius:16px;background:#f1f1f1;font-size:14px;max-width:100%;text-align:left}
 /* 하루기록 */
+body.planMode .bottom,body.planMode .sum,body.planMode .pend,body.planMode #datebar,body.planMode #undoBtn{display:none!important}
+body.planMode main{padding-bottom:40px}
+/* 읽을책 (위클리 플랜) */
+.plh{background:#fff;padding:10px 12px 12px;border-bottom:1px solid var(--line)}
+.plchips{display:flex;gap:6px}
+.plchips button{flex:1;padding:10px 0;border-radius:10px;background:#eee;color:#666;font-weight:700;font-size:16px}
+.plchips button.on{background:var(--c2);color:var(--c);box-shadow:inset 0 0 0 2px var(--c)}
+.plmon{display:flex;align-items:center;justify-content:center;gap:18px;margin:10px 0 8px;font-size:20px}
+.plmon button{width:46px;height:40px;border-radius:10px;background:#eee;font-size:24px;line-height:1}
+.plbar{height:12px;border-radius:6px;background:#eee;overflow:hidden}
+.plbar i{display:block;height:100%;background:var(--c);border-radius:6px}
+.plbt{display:flex;justify-content:space-between;font-size:13px;color:#666;margin:4px 0 10px}
+.plbt b{color:var(--c)}
+.plwk{display:flex;gap:6px}
+.plwk button{flex:1;padding:8px 0 7px;border-radius:10px;background:#f3f3f3;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:700;color:#777;font-size:15px}
+.plwk button small{font-size:11px;font-weight:600;opacity:.85}
+.plwk button .mb{width:70%;height:5px;border-radius:3px;background:#00000018;overflow:hidden}
+.plwk button .mb i{display:block;height:100%;background:var(--c)}
+.plwk button.on{background:var(--c);color:#fff}
+.plwk button.on .mb{background:#ffffff55}.plwk button.on .mb i{background:#fff}
+.plwk button.cur span::after{content:' ●';font-size:9px;vertical-align:middle}
+.plr{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;background:#fff;border-bottom:1px solid #f0f0f0}
+.plr .ck{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #ccc;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;font-weight:800;margin-top:1px}
+.plr.rd .ck{background:var(--c);border-color:var(--c)}
+.plr .b{flex:1;min-width:0}
+.plr .ti{font-weight:700;line-height:1.3}
+.plr .me{font-size:13px;color:var(--sub);margin-top:3px}
+.plr.rd .ti,.plr.rd .me{opacity:.45}
 body.dayMode .bottom,body.dayMode .sum,body.dayMode .pend{display:none}
 body.dayMode main{padding-bottom:60px}
 .tb{position:sticky;top:var(--hh,0);z-index:4;display:flex;gap:6px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
@@ -384,8 +412,8 @@ body.pvMode #undoBtn{display:none!important}
 <header>
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
-    <div class="tabs"><button data-t="독서" class="on">독서</button><button data-t="하루기록">기록</button></div>
-    <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">읽은책</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
+    <div class="tabs"><button data-t="독서" class="on">읽은책</button><button data-t="읽을책">읽을책</button></div>
+    <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">책확인</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
     <button class="arr" id="btnPrev" aria-label="전날">‹</button>
@@ -439,7 +467,7 @@ const LS = {
 };
 const st = {
   url: LS.get('url', '') || 'https://script.google.com/macros/s/AKfycbxJu-ohdGAQn-OsGMueiFIsLbGfXkMmTmrcxu3ed8n1DXLSn9ozqohWHsun5HxM8EMehg/exec', pw: LS.get('pw', ''),
-  child: LS.get('child', '영인'), type: (v => (v === '하루기록' ? v : '독서'))(LS.get('type', '독서')),
+  child: LS.get('child', '영인'), type: (v => (v === '읽을책' ? v : '독서'))(LS.get('type', '독서')),
   lock: LS.get('lock', '1') !== '0',
   date: today(), days: LS.get('lock', '1') !== '0' ? 2 : 7,
   recs: LS.get('recs', {}),          // id → 기록
@@ -794,10 +822,8 @@ function render() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === st.type));
   $('#recDate').value = st.date;
   renderDate();
-  document.body.classList.toggle('dayMode', st.type === '하루기록');
-  document.body.classList.toggle('pvMode', st.type === '하루기록' && !!st.pv);
-  $('#btnPv').textContent = st.pv ? '입력' : '보기';
-  if (st.type === '하루기록') return renderDay();
+  document.body.classList.toggle('planMode', st.type === '읽을책');
+  if (st.type === '읽을책') return renderPlan();
   const from = today(st.days - 1);
   const mine = Object.values(st.recs).filter(r => !r._deleted && r.child === st.child && inTab(r));
   const shown = mine.filter(r => r.date >= from);
@@ -873,7 +899,7 @@ function afterDate() {
 // ===== 서버에서 목록 받기 =====
 async function load() {
   if (!st.url) return;
-  if (st.type === '하루기록') return loadDay(true);
+  if (st.type === '읽을책') return;
   try {
     const from = today(Math.max(st.days, 7) - 1);
     const js = await Promise.all(BTYPES.map(type => api('list', { child: st.child, type, from })));
@@ -2565,6 +2591,60 @@ function openEdit(id) {
   };
 }
 
+// ===== 읽을책: 해당 달 위클리 플랜 (weekly.json = 잠수네 책나무 위클리플랜 JK2~JK5, 월·주·플랜별) =====
+const WK = { d: null, p: null,
+  load() { if (WK.d) return Promise.resolve(WK.d);
+    return WK.p || (WK.p = fetch('weekly.json').then(r => r.json()).then(j => { WK.d = j.d; return WK.d; })
+      .catch(() => { WK.p = null; return WK.d = {}; })); } };
+const WLV = { 영인: ['JK4', 'JK5'], 제인: ['JK2', 'JK3'] };
+const WDEF = { 영인: 'JK4', 제인: 'JK3' };
+const PL = { lv: LS.get('wlv', {}), m: 0, w: 0 };
+function plNow() { const k = new Date(Date.now() + 9 * 3600e3); return { m: k.getUTCMonth() + 1, w: Math.min(4, Math.floor((k.getUTCDate() - 1) / 7) + 1) }; }
+// 읽음: 시트의 ● 표시 + 읽은책 목록(readbooks.json) 제목 일치. 비슷한 제목은 '읽음?'으로만 표시
+function plRead(b, code) {
+  const r = RC.find('', b[3]);
+  if ((b[6] || '').includes(code) || (r.how === 'title' && r.f.includes(code))) return 1;
+  return r.how === 'similar' && r.f.includes(code) ? 2 : 0;
+}
+function renderPlan() {
+  const kid = st.child, code = kid === '영인' ? 'Y' : 'J', oname = kid === '영인' ? '제인' : '영인', ocode = kid === '영인' ? 'J' : 'Y';
+  if (!PL.m) { const n = plNow(); PL.m = n.m; PL.w = n.w; }
+  if (!WK.d || !RC.d) { $('#list').innerHTML = '<div class="empty">위클리 플랜 불러오는 중…</div>';
+    Promise.all([WK.load(), RC.load()]).then(() => { if (st.type === '읽을책') renderPlan(); }); return; }
+  const lvs = WLV[kid], lv = lvs.includes(PL.lv[kid]) ? PL.lv[kid] : WDEF[kid];
+  const rows = ((WK.d[lv] || {})[PL.m] || []).map(b => ({ b, me: plRead(b, code), ot: plRead(b, ocode) }));
+  const wkS = w => { const a = rows.filter(x => x.b[0] === w); return { n: a.length, r: a.filter(x => x.me === 1).length }; };
+  const now = plNow(), mS = { n: rows.length, r: rows.filter(x => x.me === 1).length };
+  const pct = (r, n) => n ? Math.round(r / n * 100) : 0;
+  let h = `<div class="plh"><div class="plchips">${lvs.map(v => `<button data-pa="lv" data-v="${v}" class="${v === lv ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="plmon"><button data-pa="m" data-v="-1" aria-label="이전 달">‹</button><b>${PL.m}월 위클리</b><button data-pa="m" data-v="1" aria-label="다음 달">›</button></div>
+    <div class="plbar"><i style="width:${pct(mS.r, mS.n)}%"></i></div>
+    <div class="plbt"><span>${PL.m}월 전체 ${mS.n}권</span><span>읽음 <b>${mS.r}</b> · 남음 <b>${mS.n - mS.r}</b></span></div>
+    <div class="plwk">${[1, 2, 3, 4].map(w => { const s = wkS(w); return `<button data-pa="w" data-v="${w}" class="${w === PL.w ? 'on' : ''}${PL.m === now.m && w === now.w ? ' cur' : ''}"><span>${w}주</span><div class="mb"><i style="width:${pct(s.r, s.n)}%"></i></div><small>${s.r}/${s.n}</small></button>`; }).join('')}</div></div>`;
+  const wk = rows.filter(x => x.b[0] === PL.w);
+  if (!wk.length) h += '<div class="empty">이 달 플랜이 없습니다</div>';
+  [1, 2, 3].forEach(p => {
+    const a = wk.filter(x => x.b[1] === p); if (!a.length) return;
+    h += `<div class="day"><span>${lv} · ${PL.m}월 ${PL.w}주차 · Plan ${p}</span><span class="n">${a.filter(x => x.me === 1).length}/${a.length}권</span></div>`;
+    a.forEach(x => {
+      const b = x.b, tags = [];
+      if (b[2]) tags.push(`<span class="tag lv">${esc(b[2].replace(/\//g, ' · '))}</span>`);
+      if (x.me === 2) tags.push('<span class="tag re">읽음? 비슷한 제목</span>');
+      if (x.ot === 1 && x.me !== 1) tags.push(`<span class="tag">${oname} 읽음</span>`);
+      h += `<div class="plr${x.me === 1 ? ' rd' : ''}"><div class="ck">${x.me === 1 ? '✓' : ''}</div><div class="b"><div class="ti">${esc(b[3])}</div>
+        <div class="me">${esc([b[4], b[5]].filter(Boolean).join(' · '))}</div><div>${tags.join('')}</div></div></div>`;
+    });
+  });
+  $('#list').innerHTML = h;
+}
+function planAct(el) {
+  const a = el.dataset.pa, v = el.dataset.v;
+  if (a === 'lv') { PL.lv[st.child] = v; LS.set('wlv', PL.lv); }
+  else if (a === 'm') { PL.m = ((PL.m - 1 + (+v) + 12) % 12) + 1; const n = plNow(); PL.w = PL.m === n.m ? n.w : 1; }
+  else if (a === 'w') PL.w = +v;
+  renderPlan();
+}
+
 // ===== 이벤트 =====
 document.querySelectorAll('.kids button').forEach(b => b.onclick = () => { st.wbFold = true; st.child = b.dataset.k; LS.set('child', st.child); render(); load(); });
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.type = b.dataset.t; LS.set('type', st.type); render(); load(); });
@@ -2589,6 +2669,7 @@ $('#btnType').onclick = () => openQuick();
 $('#btnRd').onclick = () => openReading();
 $('#btnSet').onclick = openSettings;
 $('#list').addEventListener('click', e => {
+  const pa = e.target.closest('[data-pa]'); if (pa) { planAct(pa); return; }
   if (e.target.id === 'btnMore') { st.days += 30; render(); load(); return; }
   if (e.target.id === 'dayPrev') { moveDate(-1); return; }
   const fd = e.target.closest('[data-fold]');
