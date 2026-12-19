@@ -36,6 +36,8 @@ main{padding:0 16px calc(120px + env(safe-area-inset-bottom));max-width:760px;ma
 /* 책장: 표지가 보이게 가로로 쭉 */
 .shelf{background:var(--card);border-radius:18px;padding:12px 10px 14px;box-shadow:0 2px 10px #00000010,inset 0 -6px 0 #0000000a;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;min-height:100px}
 .shelf::-webkit-scrollbar{display:none}
+.shelf.wrap{flex-wrap:wrap;overflow:visible;gap:14px 12px}
+.ring.tap{cursor:pointer}.ring.tap:active{transform:scale(.96)}
 .bk{flex:none;width:96px;position:relative;scroll-snap-align:start;text-align:left}
 .bk .cv{width:96px;height:130px;border-radius:5px;object-fit:cover;background:#e9e4d6;box-shadow:2px 3px 8px #0003;display:block}
 .bk .ph{width:96px;height:130px;border-radius:5px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:12px;font-weight:700;color:#fff;box-shadow:2px 3px 8px #0003;word-break:keep-all}
@@ -247,8 +249,8 @@ function cover(r,cls='cv'){const h=[...(r.title||'?')].reduce((a,c)=>a+c.charCod
  const ph=`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(r.title||'?')}</div>`;
  if(!r.cover)return ph;
  return `<img class="${cls}" src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.ph" data-ph="${esc(ph)}">`}
-function ring(v,max,label,color,unit=''){const R=22,C=2*Math.PI*R,p=max?Math.min(1,v/max):0;
- return `<div class="ring"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="${R}" fill="none" stroke="#e6e1d3" stroke-width="5"/><circle cx="27" cy="27" r="${R}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 27 27)"/><text x="27" y="29" text-anchor="middle" font-size="15" font-weight="800" fill="#2a3a2c">${v}</text><text x="27" y="40" text-anchor="middle" font-size="8" fill="#7a8070">${max?'/'+max:unit}</text></svg><b>${label}</b></div>`}
+function ring(v,max,label,color,unit='',k=''){const R=22,C=2*Math.PI*R,p=max?Math.min(1,v/max):0;
+ return `<div class="ring${k?' tap':''}"${k?` data-sh="${k}"`:''}><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="${R}" fill="none" stroke="#e6e1d3" stroke-width="5"/><circle cx="27" cy="27" r="${R}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 27 27)"/><text x="27" y="29" text-anchor="middle" font-size="15" font-weight="800" fill="#2a3a2c">${v}</text><text x="27" y="40" text-anchor="middle" font-size="8" fill="#7a8070">${max?'/'+max:unit}</text></svg><b>${label}</b></div>`}
 const monthKey=d=>d.slice(0,7);
 function stats(){const R=mine(),ym=today().slice(0,7);
  const reads=R.filter(r=>!isTime(r)&&r.status==='done');
@@ -263,15 +265,16 @@ function renderShelf(){
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
  let h=`<div class="kids">${kids}</div>
- <div class="rings" style="--rc:5">${ring(S.thisMonth,0,'이번 달','#c0507a','권')}${ring(S.koN,GOAL,'한글책','#3f8f55')}${ring(S.enN,GOAL,'영어책','#2f8f95')}${ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분')}</div>
+ <div class="rings" style="--rc:5">${ring(S.thisMonth,0,'이번 달','#c0507a','권')}${ring(S.koN,GOAL,'한글책','#3f8f55','','ko')}${ring(S.enN,GOAL,'영어책','#2f8f95','','en')}${ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분','focus')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분','listen')}</div>
  <div class="sec"><h2>📖 내 책장</h2><button class="pill" id="bVid">🎬 영상</button><button class="pill" id="bPh">📸 사진 책</button><button class="pill" id="bEdit">${editing?'완료':'✎ 편집'}</button><select class="sel" id="fSel"><option value="all">전체 (${R.length})</option><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option><option value="listen">흘려듣기</option></select></div>`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
-  const L=R.filter(r=>r.shelf===k).sort((a,b)=>b.added.localeCompare(a.added));
+  const lastD=r=>(lastOf(r.log)||{d:''}).d||(r.added||'').slice(0,10);const L=R.filter(r=>r.shelf===k).sort((a,b)=>lastD(b).localeCompare(lastD(a))||(b.added||'').localeCompare(a.added||''));
   const icon={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'}[k];
-  h+=`<div class="tag ${k}">${icon} ${SH[k]} <small>${L.length}권</small></div><div class="shelf${editing?' edit':''}">`+
+  h+=`<div class="tag ${k}">${icon} ${SH[k]} <small>${L.length}권</small></div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map(r=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${cover(r)}${times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">아직 없어요 · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  $('#main').innerHTML=h;$('#fSel').value=filter;
+ $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{filter=filter===b.dataset.sh?'all':b.dataset.sh;render();const f=$('#fSel');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
  $('#kAdd').onclick=addKid;$('#bVid').onclick=()=>videoSheet();$('#bPh').onclick=()=>bookSheet('',null,false);$('#bEdit').onclick=()=>{editing=!editing;render()};$('#fSel').onchange=e=>{filter=e.target.value;render()};
  $('#main').querySelectorAll('.bk').forEach(b=>b.onclick=()=>{const r=db.recs.find(x=>x.id===b.dataset.id);editing?delRec(r):openRec(r)})}
