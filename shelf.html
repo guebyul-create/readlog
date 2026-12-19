@@ -209,7 +209,7 @@ async function fromAladinPage(i,sig){
  let t=m('og:title').replace(/\s*[-|]\s*알라딘.*$/,'').replace(/^\[도서\]\s*/,'').trim();if(!t)throw 0;
  const au=(d.querySelector('a[href*="AuthorSearch"]')||{}).textContent||'',pu=(d.querySelector('a[href*="PublisherSearch"]')||{}).textContent||'';
  return{title:t,authors:au?[au.trim()]:[],publisher:pu.trim(),pages:0,cover:https(m('og:image')),description:strip(m('og:description')),category:'',source:'알라딘'}}
-const kkey=()=>LSR('bbs:kakao')||'';
+const KAKAO_DEFAULT='cddf3fdf7b024ce2f99defa9dac74c02';const kkey=()=>LSR('bbs:kakao')||KAKAO_DEFAULT;
 async function kakaoQ(target,q,size){const r=await fetch('https://dapi.kakao.com/v3/search/book?target='+target+'&size='+(size||10)+'&query='+encodeURIComponent(q),{headers:{Authorization:'KakaoAK '+kkey()}});if(!r.ok)throw new Error('카카오 '+r.status);return (await r.json()).documents||[]}
 const kakaoItem=d=>({title:d.title,authors:d.authors||[],author:(d.authors||[]).join(', '),publisher:d.publisher||'',pages:0,cover:https(d.thumbnail||''),description:strip(d.contents||''),category:'',isbn:((d.isbn||'').split(' ').find(x=>x.length===13))||'',source:'카카오 책'});
 async function fromKakao(i){if(!kkey())throw 0;const d=(await kakaoQ('isbn',i,1))[0];if(!d||!d.title)throw 0;return kakaoItem(d)}
