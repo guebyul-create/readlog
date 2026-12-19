@@ -447,6 +447,7 @@ $('#bSet').onclick=()=>{openSheet(`<h3>설정</h3>
  $('#imf').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.recs||!d.kids)throw 0;if(!confirm(`책 ${d.recs.length}권 기록으로 바꿀까요? 지금 기록은 사라져요.`))return;db=d;save();render();closeSheet();toast('가져왔어요')}catch(er){toast('올바른 파일이 아니에요')}};
  $('#rn').onclick=()=>{const k=db.kids.find(x=>x.id===db.cur),n=prompt('이름',k.name);if(n&&n.trim()){k.name=n.trim();save();render();closeSheet()}}};
 
+{const k=new URLSearchParams(location.search).get('k');const f=k&&db.kids.find(x=>x.name===k);if(f)db.cur=f.id}
 render();
 if('serviceWorker' in navigator&&false)navigator.serviceWorker.register('sw.js');
 </script>

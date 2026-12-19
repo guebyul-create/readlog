@@ -425,7 +425,7 @@ body.pvMode #undoBtn{display:none!important}
 <header>
   <div class="row">
     <div class="kids"><button data-k="영인" class="on">Ella</button><button data-k="제인">Jane</button></div>
-    <div class="tabs"><button data-t="독서" class="on">읽은책</button><button data-t="읽을책">읽을책</button><button data-t="상호대차">상호대차</button></div>
+    <div class="tabs"><button data-t="독서" class="on">읽은책</button><button data-t="읽을책">읽을책</button><button data-t="상호대차">상호대차</button><button data-t="책장">내 책장</button></div>
     <button class="gear" id="btnChk" aria-label="읽은 책 확인" style="width:auto;padding:0 10px;font-size:13px;font-weight:700">책확인</button><button class="gear" id="btnSet" aria-label="설정">⚙︎</button>
   </div>
   <div class="datebar" id="datebar">
@@ -2716,7 +2716,19 @@ function planAct(el) {
 
 // ===== 이벤트 =====
 document.querySelectorAll('.kids button').forEach(b => b.onclick = () => { st.wbFold = true; st.child = b.dataset.k; LS.set('child', st.child); render(); load(); });
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { st.type = b.dataset.t; LS.set('type', st.type); render(); load(); });
+// 내 책장(표지 책장·책 스캔·독서 리포트·흘려듣기): shelf.html을 전체 화면으로 열고 위쪽 '돌아가기'로 되돌아옴
+function openShelf() {
+  let o = $('#shelfOv');
+  if (!o) {
+    o = document.createElement('div'); o.id = 'shelfOv';
+    o.style.cssText = 'position:fixed;inset:0;z-index:60;background:#f3f0e8;display:flex;flex-direction:column';
+    o.innerHTML = '<button id="shelfBack" style="flex:none;text-align:left;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;font-weight:700;font-size:15px;color:#555;background:#f3f0e8">‹ 돌아가기</button><iframe id="shelfFr" style="flex:1;border:0;width:100%" allow="camera"></iframe>';
+    document.body.appendChild(o);
+    $('#shelfBack').onclick = () => { o.style.display = 'none'; $('#shelfFr').src = 'about:blank'; };
+  }
+  o.style.display = 'flex'; $('#shelfFr').src = 'shelf.html?k=' + encodeURIComponent(st.child);
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.t === '책장') return openShelf(); st.type = b.dataset.t; LS.set('type', st.type); render(); load(); });
 $('#recDate').addEventListener('change', bumpIdle);
 $('#recDate').onchange = e => { st.date = e.target.value && e.target.value <= today() && !(st.lock && e.target.value < today(1)) ? e.target.value : (st.lock && e.target.value && e.target.value < today(1) ? st.date : today()); if (st.date < today(st.days - 1)) st.days = Math.ceil((Date.parse(today()) - Date.parse(st.date)) / 864e5) + 1; afterDate(); };
 $('#btnPrev').onclick = () => moveDate(-1);
