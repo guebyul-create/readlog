@@ -368,8 +368,8 @@ async function seriesList(name,shelf){const key=nk(name)+shelf;if(serCache[key])
  const items=(j.items||[]).filter(x=>nk(serBase(x.series))===k||nk(x.series).includes(k)).filter(x=>{const id=x.isbn||x.title;if(seen[id])return false;return seen[id]=1}).sort((a,b)=>volNo(a)-volNo(b)||String(a.title).localeCompare(String(b.title),'ko',{numeric:true}));
  return serCache[key]=items}
 function attachSeries(b,shelf,back){const box=$('#serBox');if(!box)return;const tok=attachSeries.t=(attachSeries.t||0)+1;const alive=()=>tok===attachSeries.t&&box.isConnected;
- const fail=e=>{if(alive())box.innerHTML=`<div class="serq" style="color:var(--bad)">시리즈 서버에 연결하지 못했어요${/비밀번호|설정/.test(e.message)?' · 설정(⚙️)에서 서버 비밀번호를 넣어 주세요':''}</div>`+askName()};
- const askName=()=>`<div class="row"><input type="text" id="serIn" placeholder="시리즈 이름으로 찾기"><button class="pill" id="serGo">찾기</button></div>`;
+ const fail=e=>{if(alive())box.innerHTML=askName()};
+ const askName=()=>`<div class="row"><input type="text" id="serIn" placeholder="시리즈 이름으로 찾기"><button class="pill" id="serGo" aria-label="찾기" style="flex:none;white-space:nowrap;font-size:18px;padding:8px 14px">🔍</button></div>`;
  const bindAsk=()=>{const g=$('#serGo');if(g)g.onclick=()=>{const v=$('#serIn').value.trim();if(v)show(v)}};
  const show=async name=>{if(!alive())return;
   if(!name){box.innerHTML='<div class="serq">시리즈 정보가 없어요</div>'+askName();bindAsk();return}
@@ -422,13 +422,12 @@ function bookSheet(isbn,b,fromScan){
   ${ex?`<div class="mine">${times(ex)?`${times(ex)}번 ${shelf==='focus'?'들은':'읽은'} 책이에요`:'기록 중인 책이에요'}</div>`:''}
   <div class="chips">${['ko','en','focus'].map(k=>`<button class="chip ${k}${shelf===k?' on':''}" data-s="${k}">${{ko:'📗 한글책',en:'🔤 영어책',focus:'🎧 집중듣기'}[k]}</button>`).join('')}</div>
   ${shelf==='focus'?`<div class="row"><input type="number" id="min" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div>`:
-   `<div class="chips" style="margin:0"><button class="chip g${mode==='done'?' on':''}" data-m="done">다 읽음</button><button class="chip g${mode==='reading'?' on':''}" data-m="reading">읽는 중</button></div>
-    ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}
-    <div class="row"><input type="number" id="min" inputmode="numeric" placeholder="읽은 시간(분) — 적고 싶을 때만"></div>`}
+   `<div class="chips" style="margin:0"><button class="chip g${mode==='done'?' on':''}" data-m="done">다 읽음</button><button class="chip g${mode==='reading'?' on':''}" data-m="reading">읽는 중</button><button class="chip g${mode==='mom'?' on':''}" data-m="mom">👩 엄마책</button></div>
+    ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}`}
   <div id="serBox"></div>
 
   <div class="row"><input type="date" id="dt" value="${today()}"></div>
-  <button class="btn" id="ok">${ex&&ex.status==='done'?`다시 ${shelf==='focus'?'듣기':'읽기'} (${times(ex)+1}번째)`:ex?'이어서 기록하기':'책장에 넣기'}</button>
+  <button class="btn" id="ok">${ex&&ex.status==='done'?`다시 ${shelf==='focus'?'듣기':'읽기'}`:ex?'이어서 기록하기':'책장에 넣기'}</button>
   <button class="btn sub" id="cancel">닫기</button>`);
   $('#sheet').querySelectorAll('.chip[data-s]').forEach(c=>c.onclick=()=>{shelf=c.dataset.s;paint()});
   $('#sheet').querySelectorAll('.chip[data-m]').forEach(c=>c.onclick=()=>{mode=c.dataset.m;paint()});
@@ -444,7 +443,7 @@ function bookSheet(isbn,b,fromScan){
    let r=shelf==='focus'?exFo:exRead;
    if(!r){r={id:uid(),kid:db.cur,isbn:isbn||'',title,authors:b2.authors||[],publisher:b2.publisher||'',pages:b2.pages||0,cover:b2.cover||'',description:b2.description||'',category:b2.category||'',shelf,status:'done',page:0,series:b2._series||b2.series||'',log:[],added:new Date().toISOString()};db.recs.push(r)}
    else{if(b2.cover&&b2.cover.startsWith('data:'))r.cover=b2.cover;if(!r.series&&(b2._series||b2.series))r.series=b2._series||b2.series}
-   if(shelf==='focus'||mode==='done'){r.status='done';r.log.push({d,min});r.page=0}
+   if(shelf==='focus'||mode==='done'||mode==='mom'){r.status='done';r.log.push(mode==='mom'&&shelf!=='focus'?{d,min,mom:1}:{d,min});r.page=0}
    else{r.status='reading';r.page=+($('#pg')&&$('#pg').value)||0;if(min)r.log.push({d,min,part:1})}
    save();render();dim.classList.remove('on');toast(`${SH[shelf]}에 넣었어요`);
    if(fromScan){addThumb(r);resume()}
