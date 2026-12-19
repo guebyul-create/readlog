@@ -148,7 +148,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const mine=()=>db.recs.filter(r=>r.kid===db.cur);
 const isFo=r=>r.shelf==='focus';
 const isTime=r=>r.shelf==='focus'||r.shelf==='listen'; // 시간만 세는 기록(집중듣기·흘려듣기 영상)
-const times=r=>r.log.length;
+const times=r=>(r.prev||0)+r.log.length;  // prev: 이 앱에 넣기 전에 이미 읽은 횟수
 const shelfOfIsbn=(i,t)=>/^(97889|97911)/.test(i||'')||/[가-힣]/.test(t||'')?'ko':'en';
 function toast(m,ms=1900){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),ms)}
 
@@ -449,6 +449,16 @@ $('#bSet').onclick=()=>{openSheet(`<h3>설정</h3>
 
 {const k=new URLSearchParams(location.search).get('k');const f=k&&db.kids.find(x=>x.name===k);if(f)db.cur=f.id}
 render();
+// 12월 기록 불러오기: 처음 열 때 한 번, shelf-data.json 의 기록을 책장에 합쳐 넣어요 (이미 있는 책은 그대로 둠)
+(async()=>{try{
+ const done=JSON.parse(localStorage.getItem('bbs:seeds')||'[]');
+ const d=await fetch('shelf-data.json',{cache:'no-cache'}).then(r=>r.json());
+ if(done.includes(d.id))return;
+ const have=new Set(db.recs.map(r=>r.id));let n=0;
+ d.recs.forEach(r=>{if(!have.has(r.id)){db.recs.push(r);n++}});
+ done.push(d.id);localStorage.setItem('bbs:seeds',JSON.stringify(done));save();render();
+ if(n)toast(`12월 기록 ${n}권을 책장에 넣었어요`,3200);
+}catch(e){}})();
 if('serviceWorker' in navigator&&false)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
