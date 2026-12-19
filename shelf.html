@@ -113,7 +113,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .vol img,.vol .ph{width:38px;height:54px;border-radius:3px;object-fit:cover;background:#ddd;flex:none}
 .vol .ph{display:flex;align-items:center;justify-content:center;font-size:9px;color:#fff;text-align:center;padding:2px}
 .vol b{font-size:13.5px;flex:1;min-width:0}.vol i{font-style:normal;font-size:12px;font-weight:700;flex:none}
-.vol.un b{color:#6b7466}.vol .y{color:var(--ko)}.vol .u{color:#a39d86}
+.vol .no{width:30px}
 .recent .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:700;color:#fff;padding:4px;word-break:keep-all}.recent img,.recent .ph{width:60px;height:82px;border-radius:4px;object-fit:cover;flex:none;box-shadow:1px 2px 5px #0003}
 </style>
 </head>
@@ -299,21 +299,25 @@ function api(action,data={}){return new Promise((res,rej)=>{const S=SRV(),n='__c
  document.head.appendChild(sc)})}
 const nk=x=>String(x||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
 const serBase=x=>String(x||'').replace(/\s*#?\s*\d+\s*$/,'').trim();
-const volNo=b=>{const m=String(b.series||'').match(/#?\s*(\d+)\s*$/)||String(b.title||'').match(/^\s*0*(\d+)\s*[:：.]/)||String(b.title||'').match(/\s0*(\d+)\s*권?$/);return m?+m[1]:9999};
+const volNo=b=>{const se=String(b.series||''),ti=String(b.title||'');
+ const m=se.match(/#?\s*(\d+)\s*$/)||ti.match(/^\s*0*(\d+)\s*[:：.]/)||ti.match(/(?:vol\.?|volume|book|no\.?|제)\s*0*(\d+)/i)||ti.match(/\s0*(\d{1,3})\s*권/)||ti.match(/\s0*(\d{1,3})\s*[:：\-]/)||ti.match(/\s0*(\d{1,3})\s*$/)||ti.match(/\s0*(\d{1,3})\s*[\(（]/);
+ return m?+m[1]:9999};
 let RB=null;
 async function loadRB(){if(RB)return RB;try{RB=await fetch('readbooks.json').then(r=>r.json())}catch(e){RB={t:{},i:{}}}return RB}
+const SERKID=[['영인','#e0463c'],['제인','#2e9e5b']];  // 시리즈 화면 동그라미 색: 영인 빨강 · 제인 초록
+const serKids=()=>SERKID.map(([n,c])=>({kid:db.kids.find(k=>k.name===n),c,n})).filter(x=>x.kid);
 const curKid=()=>db.kids.find(k=>k.id===db.cur)||db.kids[0];
 // 읽었는지: 'mine'(이 앱 기록) · 'before'(예전 읽은책 목록) · ''(안 읽음)
-function readMark(x){const isbn=normIsbn(x.isbn||''),k=nk(x.title);
- if(mine().some(r=>!isTime(r)&&((isbn&&r.isbn===isbn)||nk(r.title)===k)))return'mine';
- const code={영인:'Y',제인:'J'}[curKid().name];
+function readMark(x,kid){kid=kid||curKid();const isbn=normIsbn(x.isbn||''),k=nk(x.title);
+ if(db.recs.some(r=>r.kid===kid.id&&!isTime(r)&&((isbn&&r.isbn===isbn)||nk(r.title)===k)))return'mine';
+ const code={영인:'Y',제인:'J'}[kid.name];
  if(RB&&code){const f=(RB.i[isbn]||'')+(RB.t[k]||'');if(f.includes(code))return'before'}return''}
 async function seriesOf(b){if(b.series)return serBase(b.series)||b.series;
  if(b.isbn){const j=await api('lookup',{isbn:b.isbn});return((j.book||{}).series)||''}return''}
 const serCache={};
 async function seriesList(name,shelf){const key=nk(name)+shelf;if(serCache[key])return serCache[key];
  const j=await api('search',{q:name,type:shelf==='ko'?'한글책':'영어책'});const k=nk(serBase(name)||name),seen={};
- const items=(j.items||[]).filter(x=>nk(serBase(x.series))===k||nk(x.series).includes(k)).filter(x=>{const id=x.isbn||x.title;if(seen[id])return false;return seen[id]=1}).sort((a,b)=>volNo(a)-volNo(b));
+ const items=(j.items||[]).filter(x=>nk(serBase(x.series))===k||nk(x.series).includes(k)).filter(x=>{const id=x.isbn||x.title;if(seen[id])return false;return seen[id]=1}).sort((a,b)=>volNo(a)-volNo(b)||String(a.title).localeCompare(String(b.title),'ko',{numeric:true}));
  return serCache[key]=items}
 function attachSeries(b,shelf,back){const box=$('#serBox');if(!box)return;const tok=attachSeries.t=(attachSeries.t||0)+1;const alive=()=>tok===attachSeries.t&&box.isConnected;
  const fail=e=>{if(alive())box.innerHTML=`<div class="serq" style="color:var(--bad)">시리즈 서버에 연결하지 못했어요${/비밀번호|설정/.test(e.message)?' · 설정(⚙️)에서 서버 비밀번호를 넣어 주세요':''}</div>`+askName()};
@@ -324,15 +328,20 @@ function attachSeries(b,shelf,back){const box=$('#serBox');if(!box)return;const 
   box.innerHTML=`<div class="serq">📚 ${esc(name)} · 총 권수 찾는 중…</div>`;
   let items;try{items=await seriesList(name,shelf)}catch(e){fail(e);bindAsk();return}
   if(!alive())return;b._series=name;if(b.id&&!b.series){b.series=name;save()}
-  const n=items.length,m=items.filter(readMark).length;
-  box.innerHTML=n?`<button class="serb" id="serOpen"><b>📚 ${esc(name)}</b><span>총 ${n}권 중 ${m}권 읽음 · 눌러서 보기 ›</span><div class="sbar"><i style="width:${m/n*100}%"></i></div></button>`:`<div class="serq">📚 ${esc(name)} · 전체 권수를 못 찾았어요</div>`+askName();
+  const n=items.length,sk=serKids(),cnt=sk.map(o=>({o,m:items.filter(x=>readMark(x,o.kid)).length}));
+  box.innerHTML=n?`<button class="serb" id="serOpen"><b>📚 ${esc(name)}</b><span>총 ${n}권 · ${cnt.map(c=>`<b style="display:inline;color:${c.o.c}">●</b> ${c.o.n} ${c.m}권`).join(' · ')} · 보기 ›</span><div class="sbar"><i style="width:${(cnt[0]?cnt[0].m:0)/n*100}%;background:${cnt[0]?cnt[0].o.c:'var(--ko)'}"></i></div></button>`:`<div class="serq">📚 ${esc(name)} · 전체 권수를 못 찾았어요</div>`+askName();
   bindAsk();const o=$('#serOpen');if(o)o.onclick=()=>seriesSheet(name,items,shelf,back)};
  (async()=>{try{await loadRB();await show(await seriesOf(b))}catch(e){fail(e);bindAsk()}})()}
 function seriesSheet(name,items,shelf,back){
- const n=items.length,mk=items.map(readMark),m=mk.filter(Boolean).length;
- openSheet(`<h3>📚 ${esc(name)}</h3><div style="font-size:13px;color:var(--sub)">${esc(curKid().name)} · 총 ${n}권 중 <b style="color:var(--ko)">${m}권 읽음</b> · 안 읽음 ${n-m}권</div><div class="sbar" style="height:10px"><i style="width:${n?m/n*100:0}%"></i></div>
- <div id="sl" style="margin-top:6px">${items.map((x,i)=>{const h=[...(x.title||'?')].reduce((a,c)=>a+c.charCodeAt(0),0)%360,v=volNo(x);
-  return `<button class="vol${mk[i]?'':' un'}" data-i="${i}"><span class="no">${v<9999?v:''}</span>${x.cover?`<img src="${esc(x.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(x.title)}</div>`}<b>${esc(x.title)}</b><i class="${mk[i]?'y':'u'}">${mk[i]==='mine'?'✓ 읽음':mk[i]==='before'?'✓ 전에 읽음':'안 읽음'}</i></button>`}).join('')}</div>
+ items=items.slice().sort((a,b)=>volNo(a)-volNo(b)||String(a.title).localeCompare(String(b.title),'ko',{numeric:true}));   // 1권, 2권, 3권 … 순서
+ const sk=serKids(),n=items.length;
+ const mk=items.map(x=>sk.map(o=>readMark(x,o.kid)));
+ const dot=(on,c)=>`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;box-sizing:border-box;${on?`background:${c};border:2px solid ${c}`:`border:2px solid ${c}55`}"></span>`;
+ const sum=sk.map((o,k)=>{const m=mk.filter(a=>a[k]).length;return `<div style="margin-top:8px;font-size:13px"><b style="color:${o.c}">● ${o.n}</b> ${m}권 읽음 · 안 읽음 ${n-m}권<div class="sbar" style="height:10px"><i style="width:${n?m/n*100:0}%;background:${o.c}"></i></div></div>`}).join('');
+ openSheet(`<h3>📚 ${esc(name)}</h3><div style="font-size:13px;color:var(--sub)">전체 ${n}권</div>${sum}
+ <div id="sl" style="margin-top:10px">${items.map((x,i)=>{const h=[...(x.title||'?')].reduce((a,c)=>a+c.charCodeAt(0),0)%360,v=volNo(x);
+  return `<button class="vol" data-i="${i}"><span class="no">${v<9999?v+'권':''}</span>${x.cover?`<img src="${esc(x.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(x.title)}</div>`}<b>${esc(x.title)}</b><span style="display:flex;gap:6px;flex:none">${sk.map((o,k)=>dot(mk[i][k],o.c)).join('')}</span></button>`}).join('')}</div>
+ <div class="leg" style="margin:8px 0">${sk.map(o=>`<span>${dot(1,o.c)} ${o.n} 읽음</span>`).join('')}<span>빈 동그라미 = 안 읽음</span></div>
  ${aladinBtn(name,'🛒 알라딘에서 시리즈 전체 보기')}<button class="btn sub" id="sb">← 돌아가기</button>`);
  $('#sb').onclick=back||closeSheet;
  $('#sl').querySelectorAll('.vol').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];bookSheet(normIsbn(x.isbn||'')||'',{title:x.title,authors:x.author?[x.author]:[],publisher:x.publisher||'',pages:0,cover:x.cover||'',description:'',category:'',series:x.series||name},false)})}
