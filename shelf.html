@@ -189,11 +189,19 @@ async function fromOL(i,sig){const k='ISBN:'+i;const d=await fj(`https://openlib
  return{title:b.subtitle?`${b.title}: ${b.subtitle}`:b.title,authors:(b.authors||[]).map(a=>a.name),publisher:(b.publishers&&b.publishers[0]&&b.publishers[0].name)||'',pages:b.number_of_pages||0,cover:https((b.cover&&(b.cover.medium||b.cover.large))||''),description:'',category:mapCat((b.subjects||[]).slice(0,8).map(x=>x.name)),source:'Open Library'}}
 async function olDesc(i,sig){const ed=await fj(`https://openlibrary.org/isbn/${i}.json`,sig);let d=ed.description;if(!d&&ed.works&&ed.works[0])d=(await fj(`https://openlibrary.org${ed.works[0].key}.json`,sig)).description;d=typeof d==='string'?d:d&&d.value;if(!d)throw 0;
  return{description:String(d).split(/\n-{3,}/)[0].replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').trim(),source:'Open Library'}}
+const GAS_DEF='https://script.google.com/macros/s/AKfycbxJu-ohdGAQn-OsGMueiFIsLbGfXkMmTmrcxu3ed8n1DXLSn9ozqohWHsun5HxM8EMehg/exec';
+function gas(action,data,ms){return new Promise((res,rej)=>{let url,pw;try{url=JSON.parse(localStorage.getItem('url'))||GAS_DEF;pw=JSON.parse(localStorage.getItem('pw'))||''}catch(e){url=GAS_DEF;pw=''}
+ const nm='__g'+Date.now()+Math.floor(Math.random()*1e4),sc=document.createElement('script');
+ const done=()=>{clearTimeout(t);delete window[nm];sc.remove()};const t=setTimeout(()=>{done();rej(new Error('timeout'))},ms||9000);
+ window[nm]=j=>{done();j&&j.ok?res(j):rej(new Error((j&&j.error)||'fail'))};sc.onerror=()=>{done();rej(new Error('net'))};
+ sc.src=url+(url.includes('?')?'&':'?')+'callback='+nm+'&q='+encodeURIComponent(JSON.stringify(Object.assign({action,pw},data)));document.head.appendChild(sc)})}
+const fromServerBook=b=>b&&b.title?{title:b.title,authors:Array.isArray(b.authors)?b.authors:(b.author?String(b.author).split(/\s*,\s*/):[]),publisher:b.publisher||'',pages:b.pages||0,cover:https(b.cover||''),description:strip(b.description||''),category:mapCat([b.field,b.category,b.categoryName].filter(Boolean)),source:'네이버/알라딘'}:null;
+async function fromServer(i){const j=await gas('lookup',{isbn:i});const b=fromServerBook(j.book);if(!b)throw 0;return b}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function lookup(isbn){
  const c=rc()[isbn];if(c&&c.description)return c;
- const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),TMO);let book=null;
- try{const all=[fromGoogle(isbn,ctl.signal),fromOL(isbn,ctl.signal)],ex=olDesc(isbn,ctl.signal),done=[];
+ const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),9000);let book=null;
+ try{const all=[fromServer(isbn),fromGoogle(isbn,ctl.signal),fromOL(isbn,ctl.signal)],ex=olDesc(isbn,ctl.signal),done=[];
   all.forEach(p=>p.then(b=>done.push(b),()=>{}));
   book=await Promise.any(all);
   if(!book.pages||!book.category||!book.description){await Promise.race([Promise.allSettled([...all,ex]),sleep(2200)])}
@@ -206,6 +214,9 @@ async function lookup(isbn){
  if(book){if(!book.cover)book.cover=`https://covers.openlibrary.org/b/isbn/${isbn}-M.jpg`;wc(isbn,book)}
  return book}
 async function searchTitle(q){const out=[];
+ try{const j=await gas('search',{q});(j.items||[]).forEach(b=>{const i=String(b.isbn||'').replace(/\D/g,'');if(b.title)out.push({isbn:i.length===13?i:(i.length===10?'':i),title:b.title,author:b.author||(b.authors||[]).join(', '),cover:https(b.cover||'')})})}catch(e){}
+ if(!out.length&&ttb()){try{const j=await aladinJ('ItemSearch.aspx',{Query:q,QueryType:'Title',SearchTarget:'Book',MaxResults:'20',Cover:'Big',start:'1'});(j.item||[]).map(aladinItem).forEach(x=>{if(x.isbn&&x.title)out.push(x)})}catch(e){}}
+ if(out.length)return out;
  try{const j=await fj('https://www.googleapis.com/books/v1/volumes?maxResults=12&q='+encodeURIComponent('intitle:'+q));
   (j.items||[]).forEach(it=>{const v=it.volumeInfo||{};const id=(v.industryIdentifiers||[]).find(x=>x.type==='ISBN_13');if(id&&v.title)out.push({isbn:id.identifier,title:v.title,author:(v.authors||[]).join(', '),cover:https((v.imageLinks||{}).thumbnail||'')})})}catch(e){}
  if(!out.length){try{const j=await fj('https://openlibrary.org/search.json?limit=10&title='+encodeURIComponent(q));
@@ -495,10 +506,13 @@ async function getDetector(){if(detector)return detector;
  return detector=new m.BarcodeDetector({formats:['ean_13','qr_code']})}
 async function startScan(){
  $('#scan').classList.add('on');$('#smsg').textContent='카메라 준비 중…';$('#scanned').innerHTML='';
- try{await getDetector()}catch(e){$('#smsg').textContent='인식기를 못 불러왔어요. 인터넷을 확인하거나 ISBN 직접 입력을 써 주세요.'}
+ getDetector().catch(()=>{$('#smsg').textContent='인식기를 못 불러왔어요. 인터넷을 확인하거나 ISBN 직접 입력을 써 주세요.'});
  try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
-  const v=$('#vid');v.srcObject=stream;await v.play();
+  const v=$('#vid');v.muted=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
+  const open=async c=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia(c);v.srcObject=stream;await v.play()};
+  const live=()=>new Promise(r=>{let n=0;const k=setInterval(()=>{n++;if(v.videoWidth>0&&v.readyState>=2){clearInterval(k);r(true)}else if(n>25){clearInterval(k);r(false)}},100)});
+  try{await open({audio:false,video:{facingMode:{ideal:'environment'}}})}catch(e){await open({audio:false,video:true})}
+  if(!await live()){await open({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});if(!await live()){await open({audio:false,video:true});await live()}}
   const tr=stream.getVideoTracks()[0],cap=(tr.getCapabilities&&tr.getCapabilities())||{};
   try{if(cap.focusMode&&cap.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
   $('#sTorch').style.display=cap.torch?'':'none';
