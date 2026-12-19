@@ -502,13 +502,14 @@ let stream=null,detector=null,scanning=false,paused=false,lastCode='',lastAt=0,b
 const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
 async function getDetector(){if(detector)return detector;
  for(let n=0;n<80&&!window.ZXingWASM;n++)await sleep(100);if(!window.ZXingWASM)throw new Error('바코드 인식기를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
- return detector={async detect(src){const r=await ZXingWASM.readBarcodes(src,{formats:['EAN13'],maxNumberOfSymbols:1,tryHarder:true});return r.filter(x=>x.isValid).map(x=>({rawValue:x.text}))}}}
+ detector={async detect(src){const r=await ZXingWASM.readBarcodes(src,{formats:['EAN13'],maxNumberOfSymbols:1,tryHarder:true});return r.filter(x=>x.isValid).map(x=>({rawValue:x.text}))}};
+ await detector.detect(new ImageData(8,8));return detector}
 function boost(img){const d=img.data;let mn=255,mx=0;for(let i=0;i<d.length;i+=16){const g=(d[i]*3+d[i+1]*6+d[i+2])/10;if(g<mn)mn=g;if(g>mx)mx=g}
  const k=255/Math.max(30,mx-mn);for(let i=0;i<d.length;i+=4){let g=((d[i]*3+d[i+1]*6+d[i+2])/10-mn)*k;g=(g-128)*1.5+128;g=g<0?0:g>255?255:g;d[i]=d[i+1]=d[i+2]=g}return img}
 let frameNo=0,errN=0;
 async function startScan(){
  $('#scan').classList.add('on');$('#smsg').textContent='카메라 준비 중…';$('#scanned').innerHTML='';
- getDetector().catch(()=>{$('#smsg').textContent='인식기를 못 불러왔어요. 인터넷을 확인하거나 ISBN 직접 입력을 써 주세요.'});
+ getDetector().catch(e=>{detector=null;$('#smsg').textContent='인식기 오류: '+(e&&e.message||e)});
  try{
   const v=$('#vid');v.muted=true;v.setAttribute('playsinline','');v.setAttribute('webkit-playsinline','');
   const open=async c=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=await navigator.mediaDevices.getUserMedia(c);v.srcObject=stream;await v.play()};
@@ -533,7 +534,7 @@ async function loop(){
    const k=frameNo%2?1:(sw>1400?1.4:2);cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cx.imageSmoothingQuality='high';
    cx.drawImage(v,(vw-sw)/2,vh*.18,sw,sh,0,0,cv.width,cv.height);
    let img=cx.getImageData(0,0,cv.width,cv.height);if(k!==1)img=boost(img);
-   const res=await detector.detect(img);
+   const res=await detector.detect(img);if(frameNo%8===0&&!paused)$('#smsg').textContent='바코드를 네모 안에 맞춰 주세요 · 인식 중 '+frameNo;
    for(const r of res){const raw=r.rawValue;let isbn=normIsbn(raw);if(!isbn&&/bananabook|isbn=/i.test(raw)){const m=raw.match(/97[89]\d{10}/);if(m)isbn=normIsbn(m[0])}
     if(isbn){onCode(isbn);break}}
   }catch(e){errN++;if(errN===3)$('#smsg').textContent='인식기 오류: '+(e&&e.message||e)}
