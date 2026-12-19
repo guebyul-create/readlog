@@ -426,7 +426,7 @@ function bookSheet(isbn,b,fromScan){
     ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}
     <div class="row"><input type="number" id="min" inputmode="numeric" placeholder="읽은 시간(분) — 적고 싶을 때만"></div>`}
   <div id="serBox"></div>
-  ${aladinBtn(isbn||b2.title)}
+
   <div class="row"><input type="date" id="dt" value="${today()}"></div>
   <button class="btn" id="ok">${ex&&ex.status==='done'?`다시 ${shelf==='focus'?'듣기':'읽기'} (${times(ex)+1}번째)`:ex?'이어서 기록하기':'책장에 넣기'}</button>
   <button class="btn sub" id="cancel">닫기</button>`);
@@ -457,7 +457,7 @@ function openRec(r){
  ${r.description?`<div class="desc open">${esc(r.description)}</div>`:''}
  <div class="card" style="margin-top:12px;font-size:13px"><b>기록</b><br>${logs}</div>
  <div id="serBox"></div>
- ${aladinBtn(r.isbn||r.title)}
+
  <button class="btn sub" id="rph">📷 표지 사진 바꾸기</button>
  <button class="btn" id="again">다시 ${isFo(r)?'듣기':'읽기'} 기록</button>
  <button class="btn sub" id="mv">${isFo(r)?'':'🎧 집중듣기로도 기록하기'}${isFo(r)?'닫기':''}</button>`);
