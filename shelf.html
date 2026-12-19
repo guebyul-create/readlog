@@ -109,7 +109,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 </head>
 <body>
 <header><h1>📚 내 책장</h1><button class="ib" id="bSet" aria-label="설정">⚙️</button></header>
-<main id="main"></main>
+<main id="main"><p style="padding:30px;text-align:center;color:#7a8070">불러오는 중…</p></main>
 <button class="fab" id="bScan"><span style="font-size:18px">▥</span> 책 스캔</button>
 <nav><button data-t="shelf" class="on"><span>내 책장</span></button><button data-t="report"><span>독서 리포트</span></button></nav>
 
@@ -127,6 +127,8 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
+const lastOf=a=>a[a.length-1];
+window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='bbs:v1';
@@ -258,7 +260,7 @@ function renderReport(){
  const dm=(f,dd)=>R.filter(f).reduce((a,r)=>a+r.log.filter(l=>l.d===dd).reduce((s,l)=>s+(l.min||0),0),0);
  const fm=days.map(dd=>dm(isFo,dd)),lm=days.map(dd=>dm(r=>r.shelf==='listen',dd));const fx=Math.max(30,...fm.map((v,i)=>v+lm[i]));
  let fb='';fm.forEach((v,i)=>{const X=14+i*44,hh=v/fx*90,hl=lm[i]/fx*90,tt=v+lm[i];fb+=`<rect x="${X}" y="${110-hh}" width="30" height="${hh}" rx="4" fill="${COL.focus}"/><rect x="${X}" y="${110-hh-hl}" width="30" height="${hl}" rx="4" fill="${COL.listen}"/>${tt?`<text x="${X+15}" y="${104-hh-hl}" text-anchor="middle" font-size="10" font-weight="700">${tt}</text>`:''}<text x="${X+15}" y="126" text-anchor="middle" font-size="10" fill="#7a8070">${'일월화수목금토'[new Date(days[i]+'T00:00:00').getDay()]}</text>`});
- const recent=R.filter(r=>!isTime(r)&&r.status==='done').sort((a,b)=>(b.log.at(-1)||{d:''}).d.localeCompare((a.log.at(-1)||{d:''}).d)).slice(0,12);
+ const recent=R.filter(r=>!isTime(r)&&r.status==='done').sort((a,b)=>(lastOf(b.log)||{d:''}).d.localeCompare((lastOf(a.log)||{d:''}).d)).slice(0,12);
  const pages=R.filter(r=>!isTime(r)&&r.status==='done').reduce((a,r)=>a+(r.pages||0)*times(r),0);
  $('#main').innerHTML=`<div class="kids">${db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)}</button>`).join('')}</div>
  <div class="sec"><h2>📊 독서 리포트</h2></div>
@@ -339,7 +341,7 @@ async function searchVideo(q){const out=[];
  for(const m of['movie','tvShow']){try{const j=await fj(`https://itunes.apple.com/search?media=${m}&limit=6&country=KR&term=${encodeURIComponent(q)}`);
   (j.results||[]).forEach(x=>{const t=x.trackName||x.collectionName;if(t)out.push({title:t,channel:x.artistName||'',cover:(x.artworkUrl100||'').replace('100x100','300x300')})})}catch(e){}}
  return out}
-const recentVids=()=>mine().filter(r=>r.shelf==='listen').sort((a,b)=>(b.log.at(-1)||{d:''}).d.localeCompare((a.log.at(-1)||{d:''}).d)).slice(0,8);
+const recentVids=()=>mine().filter(r=>r.shelf==='listen').sort((a,b)=>(lastOf(b.log)||{d:''}).d.localeCompare((lastOf(a.log)||{d:''}).d)).slice(0,8);
 function videoSheet(pre){
  let v=Object.assign({title:'',channel:'',cover:'',yt:''},pre||{});
  const paint=()=>{openSheet(`<h3>🎬 본 영상 기록 <small style="font-weight:400;color:var(--sub)">흘려듣기</small></h3>
