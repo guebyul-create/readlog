@@ -199,11 +199,21 @@ function gas(action,data,ms){return new Promise((res,rej)=>{let url,pw;try{url=J
 const fromServerBook=b=>b&&b.title?{title:b.title,authors:Array.isArray(b.authors)?b.authors:(b.author?String(b.author).split(/\s*,\s*/):[]),publisher:b.publisher||'',pages:b.pages||0,cover:https(b.cover||''),description:strip(b.description||''),category:mapCat([b.field,b.category,b.categoryName].filter(Boolean)),source:'네이버/알라딘'}:null;
 async function fromServer(i){let j;try{j=await gas('lookup',{isbn:i})}catch(e){if(/비밀번호|설정/.test(e.message))toast('서버 조회 실패: '+e.message+' (⚙️에서 비밀번호 입력)',3500);throw e}const b=fromServerBook(j.book);if(!b)throw 0;return b}
 async function fromAladin(i){if(!ttb())throw 0;const j=await aladinJ('ItemLookUp.aspx',{itemIdType:'ISBN13',ItemId:i,Cover:'Big'});const x=(j.item||[])[0];if(!x||!x.title)throw 0;return{title:x.title,authors:x.author?String(x.author).split(/\s*,\s*/):[],publisher:x.publisher||'',pages:(x.subInfo&&x.subInfo.itemPage)||0,cover:https(x.cover||''),description:strip(x.description||''),category:mapCat([x.categoryName]),source:'알라딘'}}
+async function fromAladinPage(i,sig){
+ const pg='https://www.aladin.co.kr/shop/wproduct.aspx?ISBN='+i;
+ const px=[u=>'https://corsproxy.io/?'+encodeURIComponent(u),u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u)];
+ let html='';
+ for(const f of px){try{const r=await fetch(f(pg),{signal:sig});if(r.ok){html=await r.text();if(/og:title/.test(html))break}}catch(e){}}
+ if(!html)throw 0;
+ const d=new DOMParser().parseFromString(html,'text/html'),m=n=>{const e=d.querySelector('meta[property="'+n+'"]');return e?(e.getAttribute('content')||'').trim():''};
+ let t=m('og:title').replace(/\s*[-|]\s*알라딘.*$/,'').replace(/^\[도서\]\s*/,'').trim();if(!t)throw 0;
+ const au=(d.querySelector('a[href*="AuthorSearch"]')||{}).textContent||'',pu=(d.querySelector('a[href*="PublisherSearch"]')||{}).textContent||'';
+ return{title:t,authors:au?[au.trim()]:[],publisher:pu.trim(),pages:0,cover:https(m('og:image')),description:strip(m('og:description')),category:'',source:'알라딘'}}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function lookup(isbn){
  const c=rc()[isbn];if(c&&c.description)return c;
  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),5000);let book=null;
- try{const all=[fromServer(isbn),fromAladin(isbn),fromGoogle(isbn,ctl.signal),fromOL(isbn,ctl.signal)],ex=olDesc(isbn,ctl.signal),done=[];
+ try{const all=[fromServer(isbn),fromAladin(isbn),fromAladinPage(isbn,ctl.signal),fromGoogle(isbn,ctl.signal),fromOL(isbn,ctl.signal)],ex=olDesc(isbn,ctl.signal),done=[];
   all.forEach(p=>p.then(b=>done.push(b),()=>{}));
   book=await Promise.any(all);
   if(!book.pages||!book.category||!book.description){await Promise.race([Promise.allSettled([...all,ex]),sleep(2200)])}
