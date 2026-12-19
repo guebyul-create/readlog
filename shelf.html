@@ -505,7 +505,7 @@ async function getDetector(){if(detector)return detector;
  return detector={async detect(src){const r=await ZXingWASM.readBarcodes(src,{formats:['EAN13'],maxNumberOfSymbols:1,tryHarder:true});return r.filter(x=>x.isValid).map(x=>({rawValue:x.text}))}}}
 function boost(img){const d=img.data;let mn=255,mx=0;for(let i=0;i<d.length;i+=16){const g=(d[i]*3+d[i+1]*6+d[i+2])/10;if(g<mn)mn=g;if(g>mx)mx=g}
  const k=255/Math.max(30,mx-mn);for(let i=0;i<d.length;i+=4){let g=((d[i]*3+d[i+1]*6+d[i+2])/10-mn)*k;g=(g-128)*1.5+128;g=g<0?0:g>255?255:g;d[i]=d[i+1]=d[i+2]=g}return img}
-let frameNo=0;
+let frameNo=0,errN=0;
 async function startScan(){
  $('#scan').classList.add('on');$('#smsg').textContent='카메라 준비 중…';$('#scanned').innerHTML='';
  getDetector().catch(()=>{$('#smsg').textContent='인식기를 못 불러왔어요. 인터넷을 확인하거나 ISBN 직접 입력을 써 주세요.'});
@@ -529,16 +529,16 @@ async function loop(){
   busy=true;
   try{
    // 화면 가운데 네모 부분만 잘라서 인식 (빠르고 정확)
-   const vw=v.videoWidth,vh=v.videoHeight,sw=Math.round(vw*.9),sh=Math.round(vh*.4);frameNo++;
+   const vw=v.videoWidth,vh=v.videoHeight,sw=Math.round(vw*.9),sh=Math.round(vh*.46);frameNo++;
    const k=frameNo%2?1:(sw>1400?1.4:2);cv.width=Math.round(sw*k);cv.height=Math.round(sh*k);cx.imageSmoothingQuality='high';
    cx.drawImage(v,(vw-sw)/2,vh*.18,sw,sh,0,0,cv.width,cv.height);
    let img=cx.getImageData(0,0,cv.width,cv.height);if(k!==1)img=boost(img);
    const res=await detector.detect(img);
    for(const r of res){const raw=r.rawValue;let isbn=normIsbn(raw);if(!isbn&&/bananabook|isbn=/i.test(raw)){const m=raw.match(/97[89]\d{10}/);if(m)isbn=normIsbn(m[0])}
     if(isbn){onCode(isbn);break}}
-  }catch(e){}
+  }catch(e){errN++;if(errN===3)$('#smsg').textContent='인식기 오류: '+(e&&e.message||e)}
   busy=false}
- setTimeout(loop,90)}
+ setTimeout(loop,60)}
 function beep(){try{const a=beep.a=beep.a||new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1500;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+.08)}catch(e){}}
 async function onCode(isbn){
  const now=Date.now();if(isbn===lastCode&&now-lastAt<4000)return;lastCode=isbn;lastAt=now;
