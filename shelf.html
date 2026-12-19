@@ -539,7 +539,7 @@ async function startScan(){
   try{if(cap.focusMode&&cap.focusMode.includes('continuous'))await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
   $('#sTorch').style.display=cap.torch?'':'none';
   scanning=true;paused=false;$('#smsg').textContent='바코드를 네모 안에 맞춰 주세요';loop()
- }catch(e){$('#smsg').textContent='카메라를 켤 수 없어요. 설정에서 카메라를 허용하거나 아래 방법을 써 주세요.'}}
+ }catch(e){const nm=e&&e.name||'';$('#smsg').textContent='카메라를 켤 수 없어요'+(nm?' ('+nm+')':'')+'. '+(/NotAllowed|Security/.test(nm)?'설정에서 이 사이트의 카메라를 허용해 주세요.':/NotReadable|Abort/.test(nm)?'다른 앱·탭이 카메라를 쓰고 있어요. 닫고 다시 눌러 주세요.':/NotFound|Overconstrained/.test(nm)?'카메라를 찾지 못했어요.':'아래 방법을 써 주세요.')}}
 function stopScan(){scanning=false;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;torch=false;$('#scan').classList.remove('on')}
 function resume(){paused=false;$('#smsg').textContent='다음 책을 비춰 주세요'}
 async function loop(){
