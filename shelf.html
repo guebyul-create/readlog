@@ -151,7 +151,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220t';
+const BUILD='1220u';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -481,18 +481,23 @@ function seriesSheet(name,items,shelf,back){
  $('#sb').onclick=back||closeSheet;
  $('#sl').querySelectorAll('.vol').forEach(b=>b.onclick=()=>{const x=items[+b.dataset.i];bookSheet(normIsbn(x.isbn||'')||'',{title:x.title,authors:x.author?[x.author]:[],publisher:x.publisher||'',pages:0,cover:x.cover||'',description:'',category:'',series:x.series||name},false)})}
 // 표지 사진: 사진을 찍거나 앨범에서 골라 작게 줄여 저장
-function pickPhoto(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';
- i.onchange=()=>{const f=i.files[0];if(!f)return res('');const u=URL.createObjectURL(f),im=new Image();
+function imgToCover(f){return new Promise(res=>{const u=URL.createObjectURL(f),im=new Image();
   im.onload=()=>{/* 책 표지 비율(96:130)로 가운데를 잘라 크기를 통일 */const W=300,H=406,c=document.createElement('canvas');c.width=W;c.height=H;const sc=Math.max(W/im.width,H/im.height),w=im.width*sc,h=im.height*sc;c.getContext('2d').drawImage(im,(W-w)/2,(H-h)/2,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};
-  im.onerror=()=>res('');im.src=u};i.click()})}
+  im.onerror=()=>res('');im.src=u})}
+function pickPhoto(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';
+ i.onchange=()=>{const f=i.files[0];if(!f)return res('');imgToCover(f).then(res)};i.click()})}
+/* 표지 이미지를 화면에 끌어다 놓으면 지금 열린 책·영상의 표지가 됨 */
+let coverTarget=null;
+addEventListener('dragover',e=>{if(coverTarget)e.preventDefault()});
+addEventListener('drop',async e=>{if(!coverTarget)return;e.preventDefault();const f=[...((e.dataTransfer&&e.dataTransfer.files)||[])].find(x=>/^image/.test(x.type));if(!f)return toast('이미지 파일을 끌어다 놓아 주세요');const u=await imgToCover(f);if(u)coverTarget(u)});
 
 // 알라딘에서 바로 찾기 (ISBN이 있으면 정확히, 없으면 제목·시리즈 이름으로)
 const aladin=q=>'https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord='+encodeURIComponent(q);
 const aladinBtn=(q,label='🛒 알라딘에서 찾기')=>q?`<a class="btn sub" href="${aladin(q)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${label}</a>`:'';
 /* ============ 시트 ============ */
 const dim=$('#dim');
-function openSheet(h){$('#sheet').innerHTML=h;dim.classList.add('on')}
-function closeSheet(){dim.classList.remove('on');if(scanning)resume()}
+function openSheet(h){coverTarget=null;$('#sheet').innerHTML=h;dim.classList.add('on')}
+function closeSheet(){coverTarget=null;dim.classList.remove('on');if(scanning)resume()}
 dim.addEventListener('click',e=>{if(e.target===dim)closeSheet()});
 
 /* 책 정보 시트: 스캔·검색·직접입력 모두 여기로 */
@@ -503,7 +508,7 @@ function bookSheet(isbn,b,fromScan,kidInit){
  let mode='done';
  const paint=()=>{const exRead=findEx(0),exFo=findEx(1),ex=shelf==='focus'?exFo:exRead;
   openSheet(`<div class="bi">${cover(b2,'')}<div style="min-width:0"><h4>${esc(b2.title||'제목을 못 찾았어요')}</h4><p>${esc((b2.authors||[]).join(', '))}${b2.publisher?' · '+esc(b2.publisher):''}</p><p>${b2.category?esc(b2.category)+' · ':''}${b2.pages?b2.pages+'쪽':''}</p><p style="margin-top:4px">ISBN ${esc(isbn||'-')}</p></div></div>
-  <div class="row"><button class="pill" id="ph">📷 표지 사진 찍기·올리기</button></div>
+  <div class="row"><button class="pill" id="ph">📷 표지 사진 찍기·올리기</button><small style="color:var(--sub);font-size:11.5px">이미지를 끌어다 놓아도 돼요</small></div>
   ${b2.title?'':`<div class="row"><input type="text" id="tIn" placeholder="책 제목 직접 입력"></div>`}
   ${b2.description?`<div class="desc" id="desc">${esc(b2.description)}</div><button class="pill" id="more" style="margin-top:6px">소개 더 보기</button>`:''}
   ${kidMulti(kids)}
@@ -523,7 +528,8 @@ function bookSheet(isbn,b,fromScan,kidInit){
   $('#sheet').querySelectorAll('.chip[data-m]').forEach(c=>c.onclick=()=>{mode=c.dataset.m;paint()});
   const mo=$('#more');if(mo)mo.onclick=()=>{$('#desc').classList.toggle('open');mo.textContent=$('#desc').classList.contains('open')?'접기':'소개 더 보기'};
   $('#cancel').onclick=closeSheet;
-  $('#ph').onclick=async()=>{const u=await pickPhoto();if(!u)return;b2.cover=u;const bi=$('#sheet .bi');if(bi){const f=bi.firstElementChild;const im=document.createElement('img');im.src=u;im.alt='';f.replaceWith(im)}toast('표지 사진을 넣었어요')};
+  const setCv=u=>{b2.cover=u;const bi=$('#sheet .bi');if(bi){const f=bi.firstElementChild;const im=document.createElement('img');im.src=u;im.alt='';f.replaceWith(im)}toast('표지 사진을 넣었어요')};
+  coverTarget=setCv;$('#ph').onclick=async()=>{const u=await pickPhoto();if(u)setCv(u)};
   attachSeries(b2,shelf==='focus'?'en':shelf,()=>bookSheet(isbn,b2,fromScan));
   $('#ok').onclick=()=>{
    const title=b2.title||($('#tIn')&&$('#tIn').value.trim());if(!title)return toast('제목을 적어 주세요');
@@ -558,7 +564,7 @@ function openRec(r){
 
  <button class="btn" id="again">${isFo(r)?'＋ 쪽수 기록하기':'읽음 추가'}</button>
  ${isFo(r)?'<button class="btn sub" id="mv">닫기</button>':''}`);
- $('#rph').onclick=async()=>{const u=await pickPhoto();if(!u)return;r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};
+ const setRc=u=>{r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};coverTarget=setRc;$('#rph').onclick=async()=>{const u=await pickPhoto();if(u)setRc(u)};
  if(!isFo(r))attachSeries(r,r.shelf,()=>openRec(r));
  bindBoth(r);$('#sheet').querySelectorAll('[data-rk]').forEach(c=>c.onclick=()=>{if(c.dataset.rk===r.kid)return;r.kid=c.dataset.rk;save();render();closeSheet();toast(`${kidName(r.kid)} 책으로 옮겼어요`)});
  $('#again').onclick=()=>isFo(r)?focusEntry(r):bookSheet(r.isbn,{title:r.title,authors:r.authors,publisher:r.publisher,pages:r.pages,cover:r.cover,description:r.description,category:r.category},false,r.kid);
@@ -594,7 +600,8 @@ function videoSheet(pre){
   <button class="btn" id="vok">기록하기</button><button class="btn sub" id="vcl">닫기</button>`);
   $('#vcl').onclick=closeSheet;
   $('#vnv').onclick=()=>{const q=($('#vt').value||$('#vq').value||v.title||'').trim();window.open('https://search.naver.com/search.naver?where=image&query='+encodeURIComponent(q?q+' 포스터':'포스터'),'_blank')};
-  $('#vph').onclick=async()=>{const u=await pickPhoto();if(!u)return;v.title=$('#vt').value.trim()||v.title;v.cover=u;paint();toast('표지 사진을 넣었어요')};
+  const setVc=u=>{v.title=$('#vt').value.trim()||v.title;v.cover=u;paint();toast('표지 사진을 넣었어요')};coverTarget=setVc;
+  $('#vph').onclick=async()=>{const u=await pickPhoto();if(u)setVc(u)};
   $('#sheet').querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{const x=recentVids()[+b.dataset.rv];v=Object.assign(v,{title:x.title,channel:x.publisher,cover:x.cover,yt:x.yt||''});paint()});
   const go=async()=>{const q=$('#vq').value.trim();if(!q)return;const m=YT_RE.exec(q);$('#vr').innerHTML='<div class="empty">찾는 중…</div>';
    if(m){v=Object.assign(v,await ytInfo(m[1]));paint();return}
