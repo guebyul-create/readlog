@@ -150,7 +150,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220h';
+const BUILD='1220i';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -297,7 +297,7 @@ function renderShelf(){
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
  let h=`<div class="kids">${kids}</div>
- <div class="rings" style="--rc:5">${ring(S.koT+S.enT,S.gk+S.ge,'책','#c0507a','','month','이번달 '+S.thisMonth)}${ring(S.koT,S.gk,'한글책','#3f8f55','','ko','이번달 '+S.koM)}${ring(S.enT,S.ge,'영어책','#2f8f95','','en','이번달 '+S.enM)}${S.foHasPg?ring(S.foPT,0,'집중듣기',COL.focus,'','focus','이번달 '+S.foPM+'쪽'):ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분','focus')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분','listen')}</div>
+ <div class="rings" style="--rc:5">${ring(S.koT+S.enT,S.gk+S.ge,'책','#c0507a','','month',''+S.thisMonth)}${ring(S.koT,S.gk,'한글책','#3f8f55','','ko',''+S.koM)}${ring(S.enT,S.ge,'영어책','#2f8f95','','en',''+S.enM)}${S.foHasPg?ring(S.foPT,0,'집중듣기',COL.focus,'','focus',S.foPM):ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분','focus')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분','listen')}</div>
  ${(()=>{const tk=readEvents('month').filter(e=>e.d===today());return `<div class="avg" style="margin-top:4px">📅 <b style="font-size:15px">오늘 읽은 책 ${tk.length}권</b>${tk.map(e=>`<div style="margin-top:4px;color:var(--ink)"><i style="font-style:normal;font-weight:800;color:var(--${e.r.shelf})">${e.r.shelf==='ko'?'한':'영'}</i> ${esc(e.r.title)} <span style="color:var(--sub)">· ${esc((e.r.authors||[]).join(', '))}</span></div>`).join('')}</div>`})()}
  <div class="sec"><h2>📖 내 책장</h2><button class="pill" id="bVid">🎬 영상</button><button class="pill" id="bPh">📸 사진 책</button><button class="pill" id="bEdit">${editing?'완료':'✎ 편집'}</button><select class="sel" id="fSel"><option value="all">전체 (${R.length})</option><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option><option value="listen">흘려듣기</option></select></div>${editing?'<div class="serq" style="margin:0 0 6px">책을 <b>꾹 누르면</b> 읽은 사람(영인/제인)을 바꿀 수 있어요 · 톡 누르면 책장에서 빼요</div>':''}`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
