@@ -151,7 +151,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220o';
+const BUILD='1220p';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -542,20 +542,19 @@ function bookSheet(isbn,b,fromScan,kidInit){
 function openRec(r){
  if(r.shelf==='listen')return openVid(r);
  const logs=isFo(r)?(r.log.slice().reverse().map(l=>`${shortD(l.d)} · ${pgTxt(l)||'기록'}`).join('<br>')||'기록 없음'):([...new Set(r.log.filter(l=>!l.part).map(l=>l.d))].sort().reverse().map(d=>`${fullD(d)} 읽음`).join('<br>')||'기록 없음');
- openSheet(`<div class="bi">${cover(r,'')}<div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}${r.publisher?' · '+esc(r.publisher):''}</p><p>${r.category?esc(r.category)+' · ':''}${r.pages?r.pages+'쪽':''}</p><div class="mine">${SH[r.shelf]} · ${isFo(r)?(lastTo(r)?lastTo(r)+'쪽까지':'듣는 중'):(r.status==='done'?'읽음':'읽는 중')}</div></div></div>
+ openSheet(`<div class="bi"><div style="flex:none;width:92px">${cover(r,'')}<button class="pill" id="rph" style="margin-top:8px;width:100%;font-size:12px;padding:5px 0">수정</button></div><div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}${r.publisher?' · '+esc(r.publisher):''}</p><p>${r.category?esc(r.category)+' · ':''}${r.pages?r.pages+'쪽':''}</p><div class="mine">${SH[r.shelf]} · ${isFo(r)?(lastTo(r)?lastTo(r)+'쪽까지':'듣는 중'):(r.status==='done'?'읽음':'읽는 중')}</div></div></div>
  ${kidChips(r.kid,'data-rk')}
  ${r.description?`<div class="desc open">${esc(r.description)}</div>`:''}
  <div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>
  <div id="serBox"></div>
 
- <button class="btn sub" id="rph">📷 표지 사진 바꾸기</button>
  <button class="btn" id="again">${isFo(r)?'＋ 쪽수 기록하기':'읽음 추가'}</button>
- <button class="btn sub" id="mv">${isFo(r)?'':'🎧 집중듣기로도 기록하기'}${isFo(r)?'닫기':''}</button>`);
+ ${isFo(r)?'<button class="btn sub" id="mv">닫기</button>':''}`);
  $('#rph').onclick=async()=>{const u=await pickPhoto();if(!u)return;r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};
  if(!isFo(r))attachSeries(r,r.shelf,()=>openRec(r));
  $('#sheet').querySelectorAll('[data-rk]').forEach(c=>c.onclick=()=>{if(c.dataset.rk===r.kid)return;r.kid=c.dataset.rk;save();render();closeSheet();toast(`${kidName(r.kid)} 책으로 옮겼어요`)});
  $('#again').onclick=()=>isFo(r)?focusEntry(r):bookSheet(r.isbn,{title:r.title,authors:r.authors,publisher:r.publisher,pages:r.pages,cover:r.cover,description:r.description,category:r.category},false,r.kid);
- $('#mv').onclick=()=>{if(isFo(r))return closeSheet();bookSheetFocus(r)};
+ if($('#mv'))$('#mv').onclick=closeSheet;
 }
 function bookSheetFocus(r){bookSheet(r.isbn,{title:r.title,authors:r.authors,publisher:r.publisher,pages:r.pages,cover:r.cover,description:r.description,category:r.category},false,r.kid);
  setTimeout(()=>{const f=$('#sheet .chip.focus');f&&f.click()},0)}
