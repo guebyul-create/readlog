@@ -26,8 +26,8 @@ main{padding:0 16px calc(120px + env(safe-area-inset-bottom));max-width:760px;ma
 .kid.add{background:#ebe5d4;color:var(--sub)}
 .rings{display:grid;grid-template-columns:repeat(var(--rc,4),1fr);gap:8px;margin-bottom:12px}
 .ring{background:var(--card);border-radius:16px;padding:10px 4px 8px;text-align:center;box-shadow:0 1px 6px #0000000d}
-.ring svg{width:54px;height:54px;display:block;margin:0 auto 4px}
-.ring b{white-space:nowrap;font-size:11.5px;color:var(--sub);font-weight:600}
+.ring svg{width:86%;max-width:92px;height:auto;display:block;margin:0 auto 4px}
+.ring b{white-space:nowrap;font-size:13px;color:var(--sub);font-weight:600}
 .sec{display:flex;align-items:center;gap:8px;margin:20px 0 8px}
 .sec{flex-wrap:wrap}.sec h2{margin:0;font-size:19px;flex:1 1 100%;white-space:nowrap}
 .sel,.pill{border-radius:999px;background:var(--card);padding:6px 12px;font-size:13px;box-shadow:0 1px 4px #0001;border:0}
@@ -114,7 +114,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .avg{background:var(--card);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--sub)}.avg b{font-size:22px;color:var(--ink)}
 .fc .bi img,.fc .bi .ph{width:64px;height:88px}
 .fl{font-size:13px;margin-top:8px;color:#4a5648}.fl div{padding:2px 0}
-.edit .bk{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.bk{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .bk .n.ck{min-width:22px;font-size:12px}
 .serb{width:100%;text-align:left;background:var(--card);border-radius:14px;padding:10px 12px;margin-top:10px;box-shadow:0 1px 5px #0000000f;display:block}
 .serb b{display:block;font-size:14px}.serb span{font-size:12.5px;color:var(--sub)}
@@ -150,7 +150,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220l';
+const BUILD='1220n';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -287,36 +287,39 @@ function stats(){const R=mine(),ym=today().slice(0,7);
  const foMin=sum(isFo),liMin=sum(r=>r.shelf==='listen');
  const fl=R.filter(isFo).flatMap(r=>r.log),pgOf=l=>l.to?Math.max(0,l.to-(l.from||1)+1):0;
  const foHasPg=fl.some(l=>l.to),foPT=fl.filter(l=>l.d===today()).reduce((a,l)=>a+pgOf(l),0),foPM=fl.filter(l=>monthKey(l.d)===ym).reduce((a,l)=>a+pgOf(l),0);
+ const minAvg=f=>{const ev=R.filter(f).flatMap(r=>r.log.filter(l=>l.min).map(l=>({d:l.d,m:l.min})));if(!ev.length)return 0;const first=ev.map(e=>e.d).sort()[0];return ev.reduce((a,e)=>a+e.m,0)/Math.max(1,dayDiff(first,today())+1)};
+ const minT=f=>R.filter(f).flatMap(r=>r.log).filter(l=>l.d===today()).reduce((a,l)=>a+(l.min||0),0);
+ const foAvg=minAvg(isFo),liAvg=minAvg(r=>r.shelf==='listen'),foTd=minT(isFo),liTd=minT(r=>r.shelf==='listen');
  const td=today(),koT=readEvents('ko').filter(e=>e.d===td).length,enT=readEvents('en').filter(e=>e.d===td).length;
  const mv=readEvents('month'),koM=mv.filter(e=>e.r.shelf==='ko').length,enM=mv.filter(e=>e.r.shelf==='en').length;
  const gk=Math.max(1,Math.round(koAvg)),ge=Math.max(1,Math.round(enAvg));
- return{thisMonth:monthN,koN,enN,koAvg,enAvg,koT,enT,koM,enM,gk,ge,foHasPg,foPT,foPM,foMin,liMin,total:reads.length}}
+ return{thisMonth:monthN,koN,enN,koAvg,enAvg,koT,enT,koM,enM,gk,ge,foAvg,liAvg,foTd,liTd,foHasPg,foPT,foPM,foMin,liMin,total:reads.length}}
 function renderShelf(){
  const S=stats(),R=mine();
  const cntOf=k=>db.recs.filter(r=>r.kid===k.id&&!isTime(r)&&r.status==='done').length;
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
  let h=`<div class="kids">${kids}</div>
- <div class="rings" style="--rc:5">${ring(S.koT+S.enT,S.gk+S.ge,'책','#4a78c2','','month',''+S.thisMonth)}${ring(S.koT,S.gk,'한글책','#3f8f55','','ko',''+S.koM)}${ring(S.enT,S.ge,'영어책','#ee8a1f','','en',''+S.enM)}${S.foHasPg?ring(S.foPT,0,'집중듣기',COL.focus,'','focus',S.foPM):ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분','focus')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분','listen')}</div>
- <div class="sec"><h2>📖 내 책장</h2><button class="pill" id="bVid">🎬 영상</button><button class="pill" id="bPh">📸 사진 책</button><button class="pill" id="bEdit">${editing?'완료':'✎ 편집'}</button><select class="sel" id="fSel"><option value="all">전체 (${R.length})</option><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option><option value="listen">흘려듣기</option></select></div>${editing?'<div class="serq" style="margin:0 0 6px">책을 <b>꾹 누르면</b> 읽은 사람(영인/제인)을 바꿀 수 있어요 · 톡 누르면 책장에서 빼요</div>':''}`;
+ <div class="rings" style="--rc:4">${ring(S.koT,S.gk,'한글책','#3f8f55','','ko',avgFmt(S.koAvg))}${ring(S.enT,S.ge,'영어책','#ee8a1f','','en',avgFmt(S.enAvg))}${ring(S.foTd,0,'집중듣기',COL.focus,'','focus',avgFmt(S.foAvg))}${ring(S.liTd,0,'흘려듣기',COL.listen,'','',avgFmt(S.liAvg))}</div>
+ <div class="sec"><h2>📖 내 책장</h2></div>`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
   const lastD=r=>(lastOf(r.log)||{d:''}).d||(r.added||'').slice(0,10);const L=R.filter(r=>r.shelf===k).sort((a,b)=>lastD(b).localeCompare(lastD(a))||(b.added||'').localeCompare(a.added||''));
   const icon={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'}[k];
   h+=`<div class="tag ${k}">${icon} ${SH[k]} <small>${L.length}권</small></div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map(r=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">아직 없어요 · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
- $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;$('#fSel').value=filter;
- $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en'||k==='month')return openList(k);if(k==='focus')return openFocus();filter=filter===k?'all':k;render();const f=$('#fSel');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})});
+ $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
+ $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en'||k==='month')return openList(k);if(k==='focus')return openFocus();});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
- $('#kAdd').onclick=addKid;$('#bVid').onclick=()=>videoSheet();$('#bPh').onclick=()=>bookSheet('',null,false);$('#bEdit').onclick=()=>{editing=!editing;render()};$('#fSel').onchange=e=>{filter=e.target.value;render()};
+ $('#kAdd').onclick=addKid;
  $('#main').querySelectorAll('.bk').forEach(b=>{let tm=0,lp=false;const R1=()=>db.recs.find(x=>x.id===b.dataset.id),en=()=>clearTimeout(tm);
-  b.onpointerdown=()=>{lp=false;en();if(!editing)return;tm=setTimeout(()=>{lp=true;if(navigator.vibrate)navigator.vibrate(20);ownerSheet(R1())},500)};
-  b.onpointerup=b.onpointerleave=b.onpointercancel=en;b.oncontextmenu=e=>{if(editing)e.preventDefault()};
-  b.onclick=()=>{if(lp){lp=false;return}editing?delRec(R1()):openRec(R1())}})}
+  b.onpointerdown=()=>{lp=false;en();tm=setTimeout(()=>{lp=true;if(navigator.vibrate)navigator.vibrate(20);ownerSheet(R1())},500)};
+  b.onpointerup=b.onpointerleave=b.onpointercancel=en;b.oncontextmenu=e=>e.preventDefault();
+  b.onclick=()=>{if(lp){lp=false;return}openRec(R1())}})}
 function ownerSheet(r){if(!r)return;
  openSheet(`<h3>읽은 사람 바꾸기</h3><div class="bi fc">${cover(r,'')}<div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}</p><div class="mine">지금: ${esc(kidName(r.kid))}</div></div></div>
- ${kidChips(r.kid,'data-rk')}<button class="btn sub" id="oc">닫기</button>`);
- $('#oc').onclick=closeSheet;
+ ${kidChips(r.kid,'data-rk')}<button class="btn sub" id="od" style="color:var(--bad)">책장에서 빼기</button><button class="btn sub" id="oc">닫기</button>`);
+ $('#oc').onclick=closeSheet;$('#od').onclick=()=>{closeSheet();delRec(r)};
  $('#sheet').querySelectorAll('[data-rk]').forEach(c=>c.onclick=()=>{if(c.dataset.rk===r.kid)return closeSheet();r.kid=c.dataset.rk;save();render();closeSheet();toast(`${kidName(r.kid)} 책으로 옮겼어요`)})}
 function openList(kind){
  const ev=readEvents(kind),ym=today().slice(0,7);
@@ -350,11 +353,12 @@ function focusEntry(r){
  const lt=lastTo(r);
  openSheet(`<h3>🎧 「${esc(r.title)}」 기록</h3>
  <div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${lt?lt+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div>
- <div class="row"><input type="number" id="fm" inputmode="numeric" placeholder="들은 시간(분) — 안 적어도 돼요"></div>
+ <div class="row"><input type="number" id="fm" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div>
  <div class="row"><input type="date" id="fd" value="${today()}"></div>
  <button class="btn" id="fok">저장</button><button class="btn sub" id="fcn">닫기</button>`);
  $('#fcn').onclick=openFocus;
  $('#fok').onclick=()=>{const from=+$('#fs').value||(lt+1),to=+$('#fe').value;if(!to)return toast('끝 쪽을 적어 주세요');if(to<from)return toast('끝 쪽이 시작 쪽보다 작아요');
+  if(!+$('#fm').value)return toast('들은 시간(분)을 적어 주세요');
   const min=$('#fm').value?+$('#fm').value:null,d=$('#fd').value||today();
   r.log.push({d,min,from,to});r.log.sort((a,b)=>a.d.localeCompare(b.d));r.page=to;r.status='done';save();render();toast(`${to}쪽까지 저장했어요`);openFocus()}}
 function addKid(){const n=prompt('아이 이름');if(!n||!n.trim())return;const id='k'+uid();db.kids.push({id,name:n.trim()});db.cur=id;save();render()}
@@ -501,7 +505,7 @@ function bookSheet(isbn,b,fromScan,kidInit){
   ${kidChips(kid,'data-kd')}
   ${ex?`<div class="mine">${shelf==='focus'?(lastTo(ex)?`${lastTo(ex)}쪽까지 들었어요`:'기록 중인 책이에요'):(ex.status==='done'&&ex.log.some(l=>!l.part)?`읽음 · ${[...new Set(ex.log.filter(l=>!l.part).map(l=>l.d))].sort().reverse().map(fullD).join(', ')}`:'기록 중인 책이에요')}</div>`:''}
   <div class="chips">${['ko','en','focus'].map(k=>`<button class="chip ${k}${shelf===k?' on':''}" data-s="${k}">${{ko:'📗 한글책',en:'🔤 영어책',focus:'🎧 집중듣기'}[k]}</button>`).join('')}</div>
-  ${shelf==='focus'?`<div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${exFo&&lastTo(exFo)?lastTo(exFo)+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div><div class="row"><input type="number" id="min" inputmode="numeric" placeholder="들은 시간(분) — 안 적어도 돼요"></div>`:
+  ${shelf==='focus'?`<div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${exFo&&lastTo(exFo)?lastTo(exFo)+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div><div class="row"><input type="number" id="min" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div>`:
    `<div class="chips" style="margin:0"><button class="chip g${mode==='done'?' on':''}" data-m="done">다 읽음</button><button class="chip g${mode==='reading'?' on':''}" data-m="reading">읽는 중</button><button class="chip g${mode==='mom'?' on':''}" data-m="mom">👩 엄마책</button></div>
     ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}`}
   <div id="serBox"></div>
@@ -521,6 +525,7 @@ function bookSheet(isbn,b,fromScan,kidInit){
    const min=$('#min')&&$('#min').value?+$('#min').value:null;
    const fTo=shelf==='focus'?+($('#fe')&&$('#fe').value):0,fFrom=shelf==='focus'?(+($('#fs')&&$('#fs').value)||1):0;
    if(shelf==='focus'&&!fTo)return toast('끝 쪽(어디까지 들었는지)을 적어 주세요');
+   if(shelf==='focus'&&!min)return toast('들은 시간(분)을 적어 주세요');
    if(shelf==='focus'&&fTo<fFrom)return toast('끝 쪽이 시작 쪽보다 작아요');
    const d=$('#dt').value||today();
    let r=findEx(shelf==='focus'?1:0);
