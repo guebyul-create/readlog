@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#f3f0e8">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache">
 <title>내 책장</title>
 <link rel="manifest" href="shelf.webmanifest">
 <meta name="apple-mobile-web-app-title" content="내 책장">
@@ -148,6 +149,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
+const BUILD='1220b';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -290,6 +292,7 @@ function renderShelf(){
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
  let h=`<div class="kids">${kids}</div>
  <div class="rings" style="--rc:5">${ring(S.thisMonth,0,'이번 달','#c0507a','권','month')}${ring(avgFmt(S.koAvg),0,'한글책','#3f8f55','권/일','ko')}${ring(avgFmt(S.enAvg),0,'영어책','#2f8f95','권/일','en')}${ring(S.foMin>=60?Math.floor(S.foMin/60):S.foMin,0,'집중듣기',COL.focus,S.foMin>=60?'시간':'분','focus')}${ring(S.liMin>=60?Math.floor(S.liMin/60):S.liMin,0,'흘려듣기',COL.listen,S.liMin>=60?'시간':'분','listen')}</div>
+ ${(()=>{const tk=readEvents('month').filter(e=>e.d===today());return `<div class="avg" style="margin-top:4px">📅 <b style="font-size:15px">오늘 읽은 책 ${tk.length}권</b>${tk.map(e=>`<div style="margin-top:4px;color:var(--ink)"><i style="font-style:normal;font-weight:800;color:var(--${e.r.shelf})">${e.r.shelf==='ko'?'한':'영'}</i> ${esc(e.r.title)} <span style="color:var(--sub)">· ${esc((e.r.authors||[]).join(', '))}</span></div>`).join('')}</div>`})()}
  <div class="sec"><h2>📖 내 책장</h2><button class="pill" id="bVid">🎬 영상</button><button class="pill" id="bPh">📸 사진 책</button><button class="pill" id="bEdit">${editing?'완료':'✎ 편집'}</button><select class="sel" id="fSel"><option value="all">전체 (${R.length})</option><option value="ko">한글책</option><option value="en">영어책</option><option value="focus">집중듣기</option><option value="listen">흘려듣기</option></select></div>`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
   const lastD=r=>(lastOf(r.log)||{d:''}).d||(r.added||'').slice(0,10);const L=R.filter(r=>r.shelf===k).sort((a,b)=>lastD(b).localeCompare(lastD(a))||(b.added||'').localeCompare(a.added||''));
@@ -297,7 +300,7 @@ function renderShelf(){
   h+=`<div class="tag ${k}">${icon} ${SH[k]} <small>${L.length}권</small></div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map(r=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${cover(r)}${k==='ko'||k==='en'?(r.status==='done'?'<span class="n ck">✓</span>':''):(k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:'')}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">아직 없어요 · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
- $('#main').innerHTML=h;$('#fSel').value=filter;
+ $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;$('#fSel').value=filter;
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en'||k==='month')return openList(k);if(k==='focus')return openFocus();filter=filter===k?'all':k;render();const f=$('#fSel');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
  $('#kAdd').onclick=addKid;$('#bVid').onclick=()=>videoSheet();$('#bPh').onclick=()=>bookSheet('',null,false);$('#bEdit').onclick=()=>{editing=!editing;render()};$('#fSel').onchange=e=>{filter=e.target.value;render()};
@@ -688,6 +691,9 @@ render();
  if(n)toast(`12월 기록 ${n}권을 책장에 넣었어요`,3200);
 }catch(e){}})();
 if('serviceWorker' in navigator&&false)navigator.serviceWorker.register('sw.js');
+/* 새 버전이 올라오면 저절로 다시 불러오기 */
+(async()=>{try{const t=await(await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);
+ if(m&&m[1]!==BUILD&&sessionStorage.getItem('rl')!==m[1]){sessionStorage.setItem('rl',m[1]);location.replace(location.pathname+'?v='+m[1])}}catch(e){}})();
 </script>
 </body>
 </html>
