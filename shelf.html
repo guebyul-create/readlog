@@ -150,7 +150,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220i';
+const BUILD='1220j';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -260,7 +260,7 @@ function cover(r,cls='cv'){const h=[...(r.title||'?')].reduce((a,c)=>a+c.charCod
  const ph=`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(r.title||'?')}</div>`;
  if(!r.cover)return ph;
  return `<img class="${cls}" src="${esc(r.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML=this.dataset.ph" data-ph="${esc(ph)}">`}
-function ring(v,max,label,color,unit='',k='',sub){const R=22,C=2*Math.PI*R,p=max?Math.min(1,v/max):0;
+function ring(v,max,label,color,unit='',k='',sub){const R=22,C=2*Math.PI*R,p=1;
  return `<div class="ring${k?' tap':''}"${k?` data-sh="${k}"`:''}><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="${R}" fill="none" stroke="#e6e1d3" stroke-width="5"/><circle cx="27" cy="27" r="${R}" fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 27 27)"/><text x="27" y="29" text-anchor="middle" font-size="15" font-weight="800" fill="#2a3a2c">${v}</text><text x="27" y="40" text-anchor="middle" font-size="8" fill="#7a8070">${sub!==undefined?sub:(max?'/'+max:unit)}</text></svg><b>${label}</b></div>`}
 const monthKey=d=>d.slice(0,7);
 const kidName=id=>(db.kids.find(k=>k.id===id)||{}).name||'';
