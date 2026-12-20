@@ -110,6 +110,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .chip.on.kd{background:#f6dbe5;border-color:#c0507a;color:#c0507a}
 .lg{margin-top:10px;font-size:13.5px}.lg .dh{font-weight:800;color:var(--sub);font-size:12.5px;margin:12px 0 4px}
 .lrow{display:block;width:100%;text-align:left;padding:7px 0;border-bottom:1px solid var(--line)}.lrow b{font-size:14px;display:block}.lrow small{color:var(--sub);font-size:12px}
+.lrow.cv2{display:flex;gap:10px;align-items:center}.lrow.cv2>div{min-width:0}.lrow.cv2 img,.lrow.cv2 .ph{width:36px;height:50px;border-radius:3px;object-fit:cover;flex:none;background:#ddd;box-shadow:1px 2px 4px #0002}.lrow.cv2 .ph{display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;color:#fff;text-align:center;padding:2px;overflow:hidden;word-break:keep-all}
 .lrow i{font-style:normal;font-size:11px;font-weight:800;margin-right:6px;padding:1px 6px;border-radius:8px}.lrow i.ko{background:var(--koBg);color:var(--ko)}.lrow i.en{background:var(--enBg);color:var(--en)}
 .avg{background:var(--card);border-radius:14px;padding:10px 12px;font-size:13px;color:var(--sub)}.avg b{font-size:22px;color:var(--ink)}
 .fc .bi img,.fc .bi .ph{width:64px;height:88px}
@@ -150,7 +151,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220n';
+const BUILD='1220o';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -331,7 +332,7 @@ function openList(kind){
   head=`<div class="avg">하루 평균 <b>${avgFmt(avgPer(ev))}권</b><br>이번 달 ${avgFmt(m.length/dd)}권/일 · 최근 7일 ${avgFmt(ev.filter(e=>e.d>=wk).length/7)}권/일 · 전체 ${ev.length}권</div>`}
  const by={};ev.forEach(e=>(by[e.d]=by[e.d]||[]).push(e));
  const days=Object.keys(by).sort().reverse();
- const rows=days.map(d=>`<div class="dh">${fullD(d)} (${'일월화수목금토'[new Date(d+'T00:00:00').getDay()]}) · ${by[d].length}권</div>`+by[d].map(e=>`<button class="lrow" data-id="${e.r.id}"><b>${kind==='month'?`<i class="${e.r.shelf}">${e.r.shelf==='ko'?'한':'영'}</i>`:''}${esc(e.r.title)}</b><small>${esc((e.r.authors||[]).join(', ')||'저자 정보 없음')}</small></button>`).join('')).join('');
+ const rows=days.map(d=>`<div class="dh">${fullD(d)} (${'일월화수목금토'[new Date(d+'T00:00:00').getDay()]}) · ${by[d].length}권</div>`+by[d].map(e=>`<button class="lrow cv2" data-id="${e.r.id}">${cover(e.r,'')}<div><b>${kind==='month'?`<i class="${e.r.shelf}">${e.r.shelf==='ko'?'한':'영'}</i>`:''}${esc(e.r.title)}</b><small>${esc((e.r.authors||[]).join(', ')||'저자 정보 없음')}</small></div></button>`).join('')).join('');
  openSheet(`<h3>${title}</h3>${head}<div class="lg">${rows||'<div class="empty">아직 없어요</div>'}</div><button class="btn sub" id="lc">닫기</button>`);
  $('#lc').onclick=closeSheet;
  $('#sheet').querySelectorAll('.lrow').forEach(b=>b.onclick=()=>{const r=db.recs.find(x=>x.id===b.dataset.id);if(r)openRec(r)})}
