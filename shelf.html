@@ -150,7 +150,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220f';
+const BUILD='1220g';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -303,7 +303,7 @@ function renderShelf(){
   const icon={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'}[k];
   h+=`<div class="tag ${k}">${icon} ${SH[k]} <small>${L.length}권</small></div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map(r=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
-    return `<button class="bk ${k}" data-id="${r.id}">${cover(r)}${k==='ko'||k==='en'?(r.status==='done'?'<span class="n ck">✓</span>':''):(k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:'')}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">아직 없어요 · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
+    return `<button class="bk ${k}" data-id="${r.id}">${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">아직 없어요 · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;$('#fSel').value=filter;
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en'||k==='month')return openList(k);if(k==='focus')return openFocus();filter=filter===k?'all':k;render();const f=$('#fSel');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
