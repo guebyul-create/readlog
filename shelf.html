@@ -151,7 +151,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1220q';
+const BUILD='1220r';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -569,6 +569,7 @@ async function ytInfo(id){const base={yt:id,cover:`https://i.ytimg.com/vi/${id}/
 async function searchVideo(q){const out=[];
  for(const m of['movie','tvShow']){try{const j=await fj(`https://itunes.apple.com/search?media=${m}&limit=6&country=KR&term=${encodeURIComponent(q)}`);
   (j.results||[]).forEach(x=>{const t=x.trackName||x.collectionName;if(t)out.push({title:t,channel:x.artistName||'',cover:(x.artworkUrl100||'').replace('100x100','300x300')})})}catch(e){}}
+ try{const j=await fj('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(q));(j||[]).slice(0,5).forEach(x=>{const sh=x.show||{};if(sh.name&&sh.image)out.push({title:sh.name,channel:'TV',cover:https(sh.image.medium||sh.image.original||'')})})}catch(e){}
  return out}
 const recentVids=()=>mine().filter(r=>r.shelf==='listen').sort((a,b)=>(lastOf(b.log)||{d:''}).d.localeCompare((lastOf(a.log)||{d:''}).d)).slice(0,8);
 function videoSheet(pre){
@@ -576,13 +577,16 @@ function videoSheet(pre){
  const paint=()=>{openSheet(`<h3>🎬 본 영상 기록 <small style="font-weight:400;color:var(--sub)">흘려듣기</small></h3>
   <div class="row"><input type="search" id="vq" placeholder="유튜브 주소 붙여넣기 또는 영상 이름 검색"><button class="pill" id="vg">찾기</button></div>
   ${recentVids().length?`<div class="chips" style="margin:10px 0 0"><span style="font-size:12px;color:var(--sub);width:100%">최근 본 영상 · 눌러서 채우기</span>${recentVids().map((x,i)=>`<button class="chip g" data-rv="${i}">${esc(x.title.length>16?x.title.slice(0,16)+'…':x.title)}</button>`).join('')}</div>`:''}
+  <div class="row"><button class="pill" id="vnv">🔍 네이버 이미지에서 찾기</button><button class="pill" id="vph">📷 표지 사진 올리기</button></div>
   <div id="vr"></div>
-  ${v.title||v.cover?`<div class="bi" style="margin-top:12px">${v.cover?`<img src="${esc(v.cover)}" alt="" style="width:130px;height:86px" referrerpolicy="no-referrer">`:''}<div style="min-width:0"><h4>${esc(v.title)}</h4><p>${esc(v.channel)}</p></div></div>`:''}
+  ${v.title||v.cover?`<div class="bi" style="margin-top:12px">${v.cover?`<img src="${esc(v.cover)}" alt="" style="width:130px;height:86px;object-fit:cover" referrerpolicy="no-referrer">`:''}<div style="min-width:0"><h4>${esc(v.title)}</h4><p>${esc(v.channel)}</p></div></div>`:''}
   <div class="row"><input type="text" id="vt" placeholder="영상 이름" value="${esc(v.title)}"></div>
   <div class="row"><input type="number" id="vm" inputmode="numeric" placeholder="본 시간(분) — 꼭 적어 주세요"></div>
   <div class="row"><input type="date" id="vd" value="${today()}"></div>
   <button class="btn" id="vok">기록하기</button><button class="btn sub" id="vcl">닫기</button>`);
   $('#vcl').onclick=closeSheet;
+  $('#vnv').onclick=()=>{const q=($('#vt').value||$('#vq').value||v.title||'').trim();window.open('https://search.naver.com/search.naver?where=image&query='+encodeURIComponent(q?q+' 포스터':'포스터'),'_blank')};
+  $('#vph').onclick=async()=>{const u=await pickPhoto();if(!u)return;v.title=$('#vt').value.trim()||v.title;v.cover=u;paint();toast('표지 사진을 넣었어요')};
   $('#sheet').querySelectorAll('[data-rv]').forEach(b=>b.onclick=()=>{const x=recentVids()[+b.dataset.rv];v=Object.assign(v,{title:x.title,channel:x.publisher,cover:x.cover,yt:x.yt||''});paint()});
   const go=async()=>{const q=$('#vq').value.trim();if(!q)return;const m=YT_RE.exec(q);$('#vr').innerHTML='<div class="empty">찾는 중…</div>';
    if(m){v=Object.assign(v,await ytInfo(m[1]));paint();return}
