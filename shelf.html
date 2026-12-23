@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zk';
+const BUILD='1223zl';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -667,7 +667,7 @@ function bookSheet(isbn,b,fromScan,kidInit,shelfInit){
  paint()}
 function openRec(r){
  if(r.shelf==='listen')return openVid(r);
- const logs=isFo(r)?(r.log.slice().reverse().map(l=>`${shortD(l.d)} · ${pgTxt(l)||'기록'}`).join('<br>')||'기록 없음'):([...new Set(r.log.filter(l=>!l.part).map(l=>l.d))].sort().reverse().map(d=>`${fullD(d)} 읽음`).join('<br>')||'기록 없음');
+ const logs=isFo(r)?(r.log.slice().reverse().map(l=>`${shortD(l.d)} · ${pgTxt(l)||'기록'}`).join('<br>')||'기록 없음'):([...new Set(r.log.map(l=>l.d))].sort().reverse().map(d=>`${fullD(d)} ${r.log.some(l=>l.d===d&&!l.part)?'읽음':'읽는 중'}`).join('<br>')||'기록 없음');
  openSheet(`<div class="bi"><div style="flex:none;width:92px">${cover(r,'')}<button class="pill" id="rph" style="margin-top:8px;width:100%;font-size:12px;padding:5px 0">수정</button></div><div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}${r.publisher?' · '+esc(r.publisher):''}</p><p>${r.category?esc(r.category)+' · ':''}${r.pages?r.pages+'쪽':''}</p><div class="mine">${SH[r.shelf]} · ${isFo(r)?(lastTo(r)?lastTo(r)+'쪽까지':'듣는 중'):(r.status==='done'?'읽음':'읽는 중')}</div></div></div>
  ${kidChips(r.kid,'data-rk',1)}
  ${r.description?`<div class="desc open">${esc(r.description)}</div>`:''}
