@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223za';
+const BUILD='1223zb';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -667,14 +667,15 @@ function openRec(r){
  ${r.description?`<div class="desc open">${esc(r.description)}</div>`:''}
  <div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>
  <div class="card" style="margin-top:12px"><b style="font-size:13px">✏️ 이 책 메모</b><textarea id="bnote" rows="3" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
- <button class="btn" id="again">${isFo(r)?'＋ 쪽수 기록하기':'읽음 추가'}</button>
- ${isFo(r)?'<button class="btn sub" id="mv">닫기</button>':''}`);
+ ${isFo(r)?'<button class="btn" id="again">＋ 쪽수 기록하기</button>':r.status==='reading'?'<button class="btn" id="fin">✅ 다 읽었어요</button>':''}
+ <button class="btn sub" id="mv">닫기</button>`);
  const setRc=u=>{r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};coverTarget=setRc;$('#rph').onclick=async()=>{const u=await pickPhoto();if(u)setRc(u)};
  $('#nsave').onclick=()=>{const v=$('#bnote').value.trim().replace(/\s*\n\s*/g,' / '),d=noteDay(r),L=r.log.filter(l=>l.d===d),was=noteOf(r,d);
   if(!L.length){if(!v)return;r.log.push({d,min:0,part:1});L.push(r.log[r.log.length-1]);r.log.sort((a,b)=>a.d.localeCompare(b.d))}
   if(v===was)return toast('저장했어요');const last=L[L.length-1],prev=last.was||was;L.forEach(l=>{delete l.note;delete l.was});if(v)last.note=v;if(prev)last.was=prev;last.up=1;save();render();syncSoon();openRec(r);toast('메모를 저장했어요')};
  bindBoth(r);$('#sheet').querySelectorAll('[data-rk]').forEach(c=>c.onclick=()=>{if(c.dataset.rk===r.kid)return;r.kid=c.dataset.rk;save();render();closeSheet();toast(`${kidName(r.kid)} 책으로 옮겼어요`)});
- $('#again').onclick=()=>isFo(r)?focusEntry(r):bookSheet(r.isbn,{title:r.title,authors:r.authors,publisher:r.publisher,pages:r.pages,cover:r.cover,description:r.description,category:r.category},false,r.kid);
+ if($('#again'))$('#again').onclick=()=>focusEntry(r);
+ if($('#fin'))$('#fin').onclick=()=>{const d=day();if(!r.log.some(l=>l.d===d&&!l.part))r.log.push({d,min:0,up:1});r.log.sort((a,b)=>a.d.localeCompare(b.d));r.status='done';r.page=0;save();render();syncSoon();closeSheet();toast('다 읽었어요로 저장했어요')};
  if($('#mv'))$('#mv').onclick=closeSheet;
 }
 function bookSheetFocus(r){bookSheet(r.isbn,{title:r.title,authors:r.authors,publisher:r.publisher,pages:r.pages,cover:r.cover,description:r.description,category:r.category},false,r.kid);
