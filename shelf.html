@@ -46,6 +46,7 @@ main{padding:0 16px calc(120px + env(safe-area-inset-bottom));max-width:760px;ma
 .bk .n{position:absolute;left:5px;bottom:36px;min-width:20px;height:20px;border-radius:10px;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
 .bk.ko .n{background:var(--ko)}.bk.en .n{background:var(--en)}.bk.focus .n{background:var(--fo)}.bk.listen .n{background:var(--li)}.bk.listen .n{bottom:36px}
 .bk .t{font-size:11.5px;margin-top:6px;line-height:1.3;min-height:2.6em;width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.rdc{flex:none;width:96px;align-self:flex-start}.rdb{width:100%;margin-top:6px;padding:6px 0;border-radius:14px;border:1px solid #d8dccd;background:#fff;font-size:12px;font-weight:700}.rdb.on{background:#3f8f55;border-color:#3f8f55;color:#fff}
 .bk .prog{height:4px;border-radius:2px;background:#0001;margin-top:4px;overflow:hidden}.bk .prog i{display:block;height:100%;background:var(--pt)}
 .empty{color:var(--sub);font-size:13px;padding:22px 10px;width:100%;text-align:center}
 .edit .bk::after{content:"✕";position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--bad);color:#fff;font-size:12px;display:flex;align-items:center;justify-content:center}
@@ -164,7 +165,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223m';
+const BUILD='1223n';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -327,6 +328,8 @@ function openCal(ym){ym=ym||day().slice(0,7);const td=today(),[y,m]=ym.split('-'
  $('#cp').onclick=()=>openCal(move(-1));$('#cn').onclick=()=>openCal(move(1));$('#ct').onclick=()=>setDay(null);$('#cx').onclick=closeSheet;
  $('#sheet').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setDay(b.dataset.d))}
 $('#bDay').onclick=()=>openCal();
+/* 읽는 중인 책을 그날 읽었다고 한 번에 남기기 (읽는 중은 그대로, 그날 권수와 구글시트에는 들어감) */
+function markRead(r){if(!r)return;if(readToday(r))return toast('이미 들어가 있어요');r.log.push({d:day(),min:0,part:1,up:1});r.log.sort((a,b)=>a.d.localeCompare(b.d));save();render();syncSoon();toast(`${r.title} · ${pick?md(pick):'오늘'} 읽은 책에 넣었어요`)}
 function renderShelf(){
  paintDay();
  const S=stats(),R=mine();
@@ -344,9 +347,10 @@ function renderShelf(){
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  const RD=R.filter(r=>r.status==='reading'&&(r.shelf==='ko'||r.shelf==='en')).sort((a,b)=>((lastOf(b.log)||{d:''}).d).localeCompare((lastOf(a.log)||{d:''}).d));
- h+=`<div class="tag">📖 읽는중 <small>${RD.length}권</small></div><div class="shelf">`+(RD.length?RD.map(r=>{const pg=r.pages?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;return `<button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div>';
+ h+=`<div class="tag">📖 읽는중 <small>${RD.length}권</small></div><div class="shelf">`+(RD.length?RD.map(r=>{const pg=r.pages?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;return `<div class="rdc"><button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button><button class="rdb${readToday(r)?' on':''}" data-rd="${r.id}">${readToday(r)?'✓ ':'＋ '}${pick?md(pick):'오늘'} 읽음</button></div>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div>';
  h+=`<div class="tag">📸 ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden><div id="ost" style="padding:0 16px;font-size:12px;color:#8a9080"></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
+ $('#main').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>markRead(db.recs.find(x=>x.id===b.dataset.rd)));
  bindPics();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en')return startScan(k);if(k==='month')return openList(k);if(k==='focus')return openFocus();if(k==='listen')return videoSheet();});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
