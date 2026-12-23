@@ -876,7 +876,7 @@ async function origRun(){if(origBusy)return;origBusy=true;origErr='';
 const TM_F={ko:'korTime',en:'engTime',focus:'x|집중듣기',listen:'x|흘려듣기'};
 const tmKey=(k,kid,date)=>(kid||db.cur)+'|'+(date||day())+'|'+k;
 const minTxt=m=>(m>=60?Math.floor(m/60)+'시간'+(m%60?' ':''):'')+(m%60?m%60+'분':'');
-function tmLabel(k){const t=(db.tm||{})[tmKey(k)];return t&&t.m?minTxt(t.m):'시간'}
+function tmLabel(k){const m=minOf(k);return m?minTxt(m):'시간'}
 async function sendTimes(){if(!hasPw())return;for(const[key,t]of Object.entries(db.tm||{})){if(!t.dirty)continue;const[kid,date,k]=key.split('|'),m=t.m;
  try{if(k==='ko'||k==='en')await api('setTime',{date,child:kidName(kid),type:k==='en'?'영어책':'한글책',minutes:m});await api('daySave',{child:kidName(kid),date,field:TM_F[k],value:m||''});if(t.m===m){t.dirty=0;save()}}catch(e){}}}
 function takeTimes(kid,date,f){let ch=false;db.tm=db.tm||{};for(const k in TM_F){const key=tmKey(k,kid,date),t=db.tm[key],m=+f[TM_F[k]]||0;
