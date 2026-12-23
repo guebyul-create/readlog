@@ -133,6 +133,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
 .trow{display:flex;align-items:center;gap:6px;margin:14px 0 8px}.trow .tag{margin:0;min-width:0;white-space:nowrap}.rdk{margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px #0001}
 .bcode{width:74px;height:40px;fill:currentColor;vertical-align:middle;margin-right:10px;background:#fff;color:#111;border-radius:5px;padding:3px 2px}
+.study{background:var(--card);border-radius:16px;padding:4px 10px}.study .st{display:flex;align-items:center;gap:4px;padding:5px 0;border-bottom:1px solid #0000000d}.study .st:last-child{border:0}.study .st b{flex:none;width:60px;font-size:13px}.study .st span{flex:1;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap}.study button{flex:none;min-width:38px;padding:7px 4px;border-radius:999px;background:#e9e4d2;font-weight:700;font-size:12px;white-space:nowrap}.study button.z{min-width:28px;background:none}
 .chips.one{flex-wrap:nowrap!important;gap:6px!important}.chips.one .chip{flex:1 1 0;min-width:0;padding-left:0!important;padding-right:0!important;white-space:nowrap;font-size:13px;text-align:center}
 .bk .nt{box-sizing:border-box;width:100%;padding:0 3px;text-align:center;font-size:11px;color:#1a56db;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}
 .rc{font-weight:700;margin-top:6px}
@@ -178,7 +179,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zr';
+const BUILD='1223zs';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -424,9 +425,10 @@ function renderShelf(){
   h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]}${k==='ko'||k==='en'?` <small>${L.length}권</small>`:''} <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll?`<span class="no">${L.length-i}</span>`:''}${cover(r)}<div class="t">${esc(r.title)}</div>${noteOf(r,noteDay(r))?`<div class="nt">${esc(noteOf(r,noteDay(r)))}</div>`:''}${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
+ h+=studyHtml();
  h+=`<div class="tag">📝 ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
- bindNotes();
+ bindNotes();bindStudy();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;openDay(k)});
  $('#bMemo').onclick=openMemo;
  $('#main').querySelectorAll('[data-rdk]').forEach(b=>b.onclick=()=>openReading(b.dataset.rdk));
@@ -931,14 +933,20 @@ async function origRun(){if(origBusy)return;origBusy=true;origErr='';
  catch(e){origErr=(e&&e.message)||'실패'}
  origBusy=false;paintOrig()}
 /* 한글책·영어책 읽은 시간: 기존 하루기록과 같은 칸(korTime·engTime)에 저장 */
-const TM_F={ko:'korTime',en:'engTime',focus:'x|집중듣기',listen:'x|흘려듣기'};
+const TM_F={ko:'korTime',en:'engTime',focus:'x|집중듣기',listen:'x|흘려듣기',math:'x|수학',kor:'x|국어공부',han:'x|한자공부',eng:'x|영어공부',art:'x|예체능'};
+/* 공부 시간: 버튼을 누르면 바로 더해지고 저장 (/기록에서 불러옴) */
+const STUDY=[['math','수학'],['kor','국어공부'],['han','한자공부'],['eng','영어공부'],['art','예체능']];
+const stMin=k=>(((db.tm||{})[tmKey(k)])||{}).m||0;
+let stT=0;
+function studyHtml(){return `<div class="tag">⏱ 공부 시간${pick?' · '+md(pick):''}</div><div class="study">${STUDY.map(([k,n])=>`<div class="st"><b>${n}</b><span data-stv="${k}">${stMin(k)?minTxt(stMin(k)):'0분'}</span>${[5,10,30,60].map(m=>`<button data-sta="${k}" data-m="${m}">＋${m===60?'1시간':m}</button>`).join('')}<button class="z" data-sta="${k}" data-m="0" aria-label="${n} 지우기">↺</button></div>`).join('')}</div>`}
+function bindStudy(){$('#main').querySelectorAll('[data-sta]').forEach(b=>b.onclick=()=>{const k=b.dataset.sta,add=+b.dataset.m;db.tm=db.tm||{};db.tm[tmKey(k)]={m:add?stMin(k)+add:0,dirty:1,set:1};save();$('#main [data-stv="'+k+'"]').textContent=stMin(k)?minTxt(stMin(k)):'0분';clearTimeout(stT);stT=setTimeout(sendTimes,1500)})}
 const tmKey=(k,kid,date)=>(kid||db.cur)+'|'+(date||day())+'|'+k;
 const minTxt=m=>(m>=60?Math.floor(m/60)+'시간'+(m%60?' ':''):'')+(m%60?m%60+'분':'');
 function tmLabel(k){const m=minOf(k);return m?minTxt(m):'시간'}
 async function sendTimes(){if(!hasPw())return;for(const[key,t]of Object.entries(db.tm||{})){if(!t.dirty)continue;const[kid,date,k]=key.split('|'),m=t.m;
  try{if(k==='ko'||k==='en')await api('setTime',{date,child:kidName(kid),type:k==='en'?'영어책':'한글책',minutes:m});await api('daySave',{child:kidName(kid),date,field:TM_F[k],value:m||''});if(t.m===m){t.dirty=0;save()}}catch(e){}}}
 function takeTimes(kid,date,f){let ch=false;db.tm=db.tm||{};for(const k in TM_F){const key=tmKey(k,kid,date),t=db.tm[key],m=+f[TM_F[k]]||0;
- if((t&&t.dirty)||(t?t.m:0)===m||(!m&&(k==='focus'||k==='listen')))continue;db.tm[key]={m};ch=true}if(ch){save();render()}}
+ if((t&&t.dirty)||(t?t.m:0)===m||(!m&&k!=='ko'&&k!=='en'))continue;db.tm[key]={m};ch=true}if(ch){save();render()}}
 function openTime(k){const key=tmKey(k),cur=((db.tm||{})[key]||{}).m||'';
  openSheet(`<h3>⏱ ${esc(kidName(db.cur))} ${SH[k]} ${k==='ko'||k==='en'?'읽은':'들은'} 시간${pick?' · '+md(pick):''}</h3><div class="row"><input type="number" id="tmv" inputmode="numeric" placeholder="분" value="${cur}"><span>분</span></div>
  <div class="chips one">${[5,10,30,60].map(m=>`<button class="chip g" data-q="${m}">＋${minTxt(m)}</button>`).join('')}<button class="chip" id="tm0">지우기</button></div>
@@ -1019,7 +1027,15 @@ async function syncListen(){if(!hasPw()||listenBusy)return;listenBusy=true;
     if(sent[k]!==value){await postS('daySave',{child:kid.name,date:d,field:'x|흘려듣기목록',value});sent[k]=value;localStorage.setItem('bbs:lsent',JSON.stringify(sent))}
     R.forEach(r=>r.log.forEach(l=>{if(l.d===d)delete l.up}));try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}}}
  catch(e){}finally{listenBusy=false}}
-function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();sendTimes();sendNotes();sendRemoves()},1500)}
+/* 읽은 쪽수는 그날의 'x|쪽수목록' 칸에 '제목 | 쪽' 글로 저장 (/기록에서 불러옴) */
+let pageBusy=false;
+async function syncPages(){if(!hasPw()||pageBusy)return;pageBusy=true;
+ try{const sent=JSON.parse(localStorage.getItem('bbs:psent')||'{}'),d=today();
+  for(const kid of db.kids){const value=db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en'||r.shelf==='focus')).map(r=>{const L=r.log.filter(l=>l.d===d);if(!L.length)return'';
+     const t=r.shelf==='focus'?L.map(pgTxt).filter(Boolean).join(', '):r.status==='reading'?(r.page?`${r.page}쪽까지`:''):(r.pages?`${r.pages}쪽`:'');return t?`${r.title} | ${t}`:''}).filter(Boolean).join('\n'),k=kid.name+'|'+d;
+   if(value&&sent[k]!==value){await postS('daySave',{child:kid.name,date:d,field:'x|쪽수목록',value});sent[k]=value;localStorage.setItem('bbs:psent',JSON.stringify(sent))}}}
+ catch(e){}finally{pageBusy=false}}
+function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();syncPages();sendTimes();sendNotes();sendRemoves()},1500)}
 
 render();syncSoon();origRun();sendTimes();sendNotes();
 /* 새 버전이 올라와 있으면 스스로 다시 열기 (앱을 안 껐다 켜도 최신 화면) */
