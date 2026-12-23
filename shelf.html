@@ -164,7 +164,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223l';
+const BUILD='1223m';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -859,23 +859,24 @@ function bindPics(){
   if(ok<files.length)toast(`사진 ${files.length}장 중 ${ok}장만 저장했어요. 다시 올려 주세요`,6000);
   origRun()};
  loadPics()}
-/* 오늘 책장에 기록한 한글책·영어책을 구글시트에도 남김 (/새일정에서 불러올 수 있게). 한 번 보낸 책은 다시 안 보냄 */
+/* 오늘 책장에 기록한 한글책·영어책·집중듣기를 구글시트에도 남김 (/새일정에서 불러올 수 있게). 한 번 보낸 책은 다시 안 보냄 */
 let syncing=false,syncAgain=false,syncT=0;
 const tNorm=t=>String(t||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
 async function syncBooks(){if(!hasPw())return;if(syncing){syncAgain=true;return}syncing=true;
  try{const date=today(),sent=JSON.parse(localStorage.getItem('bbs:sent')||'{}');Object.keys(sent).forEach(k=>{if(k.split('|')[1]!==date)delete sent[k]});
   for(const kid of db.kids){const child=kid.name;
-   const todo={};db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en')).forEach(r=>r.log.forEach(l=>{if(!l.mom&&(l.d===date||l.up))(todo[l.d]=todo[l.d]||new Set).add(r)}));
+   const todo={};db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en'||r.shelf==='focus')).forEach(r=>r.log.forEach(l=>{if(!l.mom&&(l.d===date||l.up||(r.shelf==='focus'&&l.d>='2026-12-23')))(todo[l.d]=todo[l.d]||new Set).add(r)}));
    for(const d in todo){
     const done=r=>{let ch=false;r.log.forEach(l=>{if(l.d===d&&l.up){delete l.up;ch=true}});if(ch)try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
-    const list=[...todo[d]].map(r=>({r,k:[child,d,r.isbn||tNorm(r.title)].join('|')}));list.filter(x=>sent[x.k]).forEach(x=>done(x.r));
+    const list=[...todo[d]].map(r=>({r,k:[child,d,r.isbn||tNorm(r.title)].concat(r.shelf==='focus'?['f']:[]).join('|')}));list.filter(x=>sent[x.k]).forEach(x=>done(x.r));
     const rest=list.filter(x=>!sent[x.k]);if(!rest.length)continue;
     const j=await api('day',{child,date:d}),have=Object.values(j.books||{}).flat();
-    for(const{r,k}of rest){const type=r.shelf==='en'?'영어책':'한글책';
-     if(!have.some(b=>(r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title))){
+    for(const{r,k}of rest){const f=r.shelf==='focus',type=r.shelf==='ko'?'한글책':'영어책';
+     if(!have.some(b=>(b.status==='집중듣기')===f&&((r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title)))){
       const cv=r.cover&&!r.cover.startsWith('data:')?r.cover:'';
       const a=await postS('add',{isbn:r.isbn||'',child,date:d,type,book:{title:r.title,author:(r.authors||[]).join(', '),publisher:r.publisher||'',series:r.series||'',cover:cv,level:'',field:'',type}});
-      if(r.status==='reading'&&a.record)await postS('update',{id:a.record.id,fields:{status:'읽는 중'}})}
+      const st=f?'집중듣기':r.status==='reading'?'읽는 중':'';
+      if(st&&a.record)await postS('update',{id:a.record.id,fields:{status:st}})}
      sent[k]=1;localStorage.setItem('bbs:sent',JSON.stringify(sent));done(r)}}}
  }catch(e){}finally{syncing=false;if(syncAgain){syncAgain=false;syncBooks()}}}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncBooks,1500)}
