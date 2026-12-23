@@ -129,13 +129,14 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .vol b{font-size:13.5px;flex:1;min-width:0}.vol i{font-style:normal;font-size:12px;font-weight:700;flex:none}
 .vol .no{width:30px}
 .recent .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:700;color:#fff;padding:4px;word-break:keep-all}.recent img,.recent .ph{width:60px;height:82px;border-radius:4px;object-fit:cover;flex:none;box-shadow:1px 2px 5px #0003}
+.fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
 </style>
 <script async src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js"></script>
 </head>
 <body>
 <header style="justify-content:flex-end"><button class="ib" id="bSet" aria-label="설정">⚙️</button></header>
 <main id="main"><p style="padding:30px;text-align:center;color:#7a8070">불러오는 중…</p></main>
-<button class="fab" id="bScan"><span style="font-size:18px">▥</span> 책 스캔</button>
+<button class="fab" id="bScan" aria-label="책 스캔"><svg width="28" height="18" viewBox="0 0 28 18" fill="currentColor" aria-hidden="true"><rect x="0" width="2" height="18"/><rect x="3.5" width="1" height="18"/><rect x="6" width="3" height="18"/><rect x="10.5" width="1" height="18"/><rect x="13" width="2" height="18"/><rect x="16.5" width="1" height="18"/><rect x="19" width="3" height="18"/><rect x="23.5" width="1" height="18"/><rect x="26" width="2" height="18"/></svg></button>
 <nav><button data-t="shelf" class="on"><span>내 책장</span></button><button data-t="report"><span>독서 리포트</span></button></nav>
 
 <div id="scan">
@@ -152,7 +153,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223c';
+const BUILD='1223d';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
