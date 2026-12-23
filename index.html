@@ -2723,7 +2723,7 @@ function openShelf() {
   if (!o) {
     o = document.createElement('div'); o.id = 'shelfOv';
     o.style.cssText = 'position:fixed;inset:0;z-index:60;background:#f3f0e8;display:flex;flex-direction:column';
-    o.innerHTML = '<button id="shelfBack" style="flex:none;text-align:left;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;font-weight:700;font-size:15px;color:#555;background:#f3f0e8">‹ 돌아가기</button><iframe id="shelfFr" style="flex:1;border:0;width:100%" allow="camera"></iframe>';
+    o.innerHTML = '<button id="shelfBack" style="flex:none;text-align:left;padding:calc(env(safe-area-inset-top) + 10px) 16px 8px;font-weight:700;font-size:15px;color:#555;background:#f3f0e8">‹ 돌아가기</button><iframe id="shelfFr" style="flex:1;border:0;width:100%" allow="camera; web-share"></iframe>';
     document.body.appendChild(o);
     $('#shelfBack').onclick = () => { o.style.display = 'none'; $('#shelfFr').src = 'about:blank'; };
   }
