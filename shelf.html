@@ -154,7 +154,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223e';
+const BUILD='1223f';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -259,7 +259,7 @@ async function searchTitle(q){const out=[];
 
 /* ============ 화면: 내 책장 ============ */
 let tab='shelf',filter='all',editing=false,showAll=false;
-const readToday=r=>r.status==='reading'||r.log.some(l=>l.d===today());
+const readToday=r=>r.log.some(l=>l.d===today());
 const COL={ko:'#3f8f55',en:'#ee8a1f',focus:'#8a5cc8',listen:'#e0568f'};
 function cover(r,cls='cv'){const h=[...(r.title||'?')].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
  const ph=`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(r.title||'?')}</div>`;
@@ -279,7 +279,7 @@ const shortD=d=>{const x=new Date(d+'T00:00:00');return `${x.getMonth()+1}월 ${
 const avgFmt=v=>(Math.round(v*10)/10).toString();
 /* 읽은 기록(날짜 1건 = 1번) : 엄마책·집중듣기 중간 기록 제외 */
 function readEvents(kind){const out=[],ym=today().slice(0,7);
- mine().filter(r=>!isTime(r)).forEach(r=>{const seen={};const L=r.status==='reading'?[...r.log,{d:today()}]:r.log;L.forEach(l=>{if(l.mom||seen[l.d])return;seen[l.d]=1;
+ mine().filter(r=>!isTime(r)).forEach(r=>{const seen={};r.log.forEach(l=>{if(l.mom||seen[l.d])return;seen[l.d]=1;
   if(kind==='month'?monthKey(l.d)===ym:r.shelf===kind)out.push({r,d:l.d})})});return out}
 function avgPer(ev,fromD){if(!ev.length)return 0;const f=fromD&&fromD>ev.map(e=>e.d).sort()[0]?fromD:ev.map(e=>e.d).sort()[0];
  const n=fromD?ev.filter(e=>e.d>=fromD).length:ev.length;return n/Math.max(1,dayDiff(f,today())+1)}
@@ -317,6 +317,8 @@ function renderShelf(){
   h+=`<div class="tag ${k}"${mon?` data-mon="${k}" role="button" tabindex="0" style="cursor:pointer"`:''}>${icon} ${SH[k]} <small>${L.length}권</small>${mon?' <small>· 월별 보기 ›</small>':''}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
+ const RD=R.filter(r=>r.status==='reading'&&(r.shelf==='ko'||r.shelf==='en')).sort((a,b)=>((lastOf(b.log)||{d:''}).d).localeCompare((lastOf(a.log)||{d:''}).d));
+ h+=`<div class="tag">📖 읽는중 <small>${RD.length}권</small></div><div class="shelf">`+(RD.length?RD.map(r=>{const pg=r.pages?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;return `<button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div>';
  h+=`<div class="tag">📸 오늘기록</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindPics();
