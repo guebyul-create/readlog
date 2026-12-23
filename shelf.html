@@ -130,6 +130,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .vol .no{width:30px}
 .recent .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:700;color:#fff;padding:4px;word-break:keep-all}.recent img,.recent .ph{width:60px;height:82px;border-radius:4px;object-fit:cover;flex:none;box-shadow:1px 2px 5px #0003}
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
+.pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 </style>
 <script async src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js"></script>
 </head>
@@ -153,7 +154,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223d';
+const BUILD='1223e';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -172,7 +173,7 @@ const GOAL=50;
 let db=load();
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.recs)return d}catch(e){}
  return{v:1,kids:[{id:'k1',name:'영인'},{id:'k2',name:'제인'}],cur:'k1',recs:[]}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 부족해요')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 부족해요')}syncSoon()}
 const today=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const mine=()=>db.recs.filter(r=>r.kid===db.cur);
@@ -316,12 +317,13 @@ function renderShelf(){
   h+=`<div class="tag ${k}"${mon?` data-mon="${k}" role="button" tabindex="0" style="cursor:pointer"`:''}>${icon} ${SH[k]} <small>${L.length}권</small>${mon?' <small>· 월별 보기 ›</small>':''}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
- $('#main').innerHTML=h+`<button class="btn sub" id="allBtn">${showAll?'오늘 읽은 책만 보기':'지난 책까지 전체 보기'}</button><p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
+ h+=`<div class="tag">📸 오늘기록</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden>`;
+ $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
+ bindPics();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en')return startScan(k);if(k==='month')return openList(k);if(k==='focus')return openFocus();if(k==='listen')return videoSheet();});
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
  $('#kAdd').onclick=addKid;
  $('#main').querySelectorAll('[data-mon]').forEach(t=>t.onclick=()=>openMonths(t.dataset.mon));
- $('#allBtn').onclick=()=>{showAll=!showAll;render();if(!showAll)scrollTo(0,0)};
  $('#main').querySelectorAll('.bk').forEach(b=>{let tm=0,lp=false;const R1=()=>db.recs.find(x=>x.id===b.dataset.id),en=()=>clearTimeout(tm);
   b.onpointerdown=()=>{lp=false;en();tm=setTimeout(()=>{lp=true;if(navigator.vibrate)navigator.vibrate(20);ownerSheet(R1())},500)};
   b.onpointerup=b.onpointerleave=b.onpointercancel=en;b.oncontextmenu=e=>e.preventDefault();
@@ -738,7 +740,60 @@ $('#bSet').onclick=()=>{openSheet(`<h3>설정</h3>
  $('#rn').onclick=()=>{const k=db.kids.find(x=>x.id===db.cur),n=prompt('이름',k.name);if(n&&n.trim()){k.name=n.trim();save();render();closeSheet()}}};
 
 {const k=new URLSearchParams(location.search).get('k');const f=k&&db.kids.find(x=>x.name===k);if(f)db.cur=f.id}
-render();
+/* ============ 서버(드라이브·구글시트) 연결: 오늘기록 사진 + 오늘 읽은 책 ============ */
+const DAY_SEC='x|오늘기록';
+const hasPw=()=>!!SRV().pw;
+async function postS(action,data){
+ const json=JSON.stringify(Object.assign({action},data));
+ if(encodeURIComponent(json).length<5000)return api(action,data);
+ const u=new TextEncoder().encode(json);let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
+ const enc=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),SIZE=6500,n=Math.ceil(enc.length/SIZE),token=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ let next=0;
+ await Promise.all(Array.from({length:6},async()=>{while(next<n){const i=next++;for(let t=0;;){try{await api('chunk',{token,i,part:enc.slice(i*SIZE,(i+1)*SIZE)});break}catch(e){if(++t>=3)throw e}}}}));
+ return api('big',{token,n})}
+function shrinkPic(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
+ img.onload=()=>{const k=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.72).split(',')[1])};
+ img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('사진을 읽지 못했어요'))};img.src=url})}
+const picMem={},dayPicIds={};
+async function picSrc(id){if(!picMem[id]){const j=await api('photoGet',{id});picMem[id]=`data:${j.mime||'image/jpeg'};base64,${j.data}`}return picMem[id]}
+function paintPics(key){const box=$('#pics');if(!box||key!==kidName(db.cur)+'|'+today())return;
+ box.querySelectorAll('.pth').forEach(x=>x.remove());
+ (dayPicIds[key]||[]).forEach(id=>{const im=document.createElement('img');im.className='pth';im.alt='';if(picMem[id])im.src=picMem[id];else picSrc(id).then(u=>im.src=u).catch(()=>{});
+  im.onclick=()=>openPic(id,key);box.insertBefore(im,$('#padd'))})}
+async function loadPics(){if(!hasPw())return;const child=kidName(db.cur),date=today(),key=child+'|'+date;paintPics(key);
+ try{const j=await api('day',{child,date});dayPicIds[key]=((j.photos&&j.photos[DAY_SEC])||[]).map(x=>typeof x==='string'?x:x.id);paintPics(key)}catch(e){}}
+function openPic(id,key){const [child,date]=key.split('|');
+ openSheet(`<img src="${picMem[id]||''}" alt="" style="width:100%;border-radius:12px"><button class="btn sub" id="pdel">사진 지우기</button><button class="btn sub" id="pcl">닫기</button>`);
+ $('#pcl').onclick=closeSheet;
+ $('#pdel').onclick=async()=>{if(!confirm('이 사진을 지울까요?'))return;try{await api('photoDel',{child,date,id});dayPicIds[key]=dayPicIds[key].filter(x=>x!==id);closeSheet();paintPics(key)}catch(e){toast('지우지 못했어요')}}}
+function bindPics(){
+ $('#padd').onclick=()=>{if(!hasPw())return toast('첫 화면 설정에서 비밀번호를 먼저 넣어 주세요');$('#pin').click()};
+ $('#pin').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  const child=kidName(db.cur),date=today(),key=child+'|'+date;let ok=0;
+  for(let i=0;i<files.length;i++){toast(`사진 올리는 중 ${i+1} / ${files.length}`,120000);
+   try{const data=await shrinkPic(files[i]),j=await postS('photoAdd',{child,date,sec:DAY_SEC,data,mime:'image/jpeg'});picMem[j.id]='data:image/jpeg;base64,'+data;(dayPicIds[key]=dayPicIds[key]||[]).push(j.id);ok++;paintPics(key)}catch(err){}}
+  toast(ok===files.length?`사진 ${ok}장을 저장했어요`:`사진 ${files.length}장 중 ${ok}장만 저장했어요. 다시 올려 주세요`,ok===files.length?2000:6000)};
+ loadPics()}
+/* 오늘 책장에 기록한 한글책·영어책을 구글시트에도 남김 (/새일정에서 불러올 수 있게). 한 번 보낸 책은 다시 안 보냄 */
+let syncing=false,syncAgain=false,syncT=0;
+const tNorm=t=>String(t||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
+async function syncBooks(){if(!hasPw())return;if(syncing){syncAgain=true;return}syncing=true;
+ try{const date=today(),sent=JSON.parse(localStorage.getItem('bbs:sent')||'{}');Object.keys(sent).forEach(k=>{if(k.split('|')[1]!==date)delete sent[k]});
+  for(const kid of db.kids){const child=kid.name;
+   const list=db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en')&&r.log.some(l=>l.d===date&&!l.mom)).map(r=>({r,k:[child,date,r.isbn||tNorm(r.title)].join('|')})).filter(x=>!sent[x.k]);
+   if(!list.length)continue;
+   const j=await api('day',{child,date}),have=Object.values(j.books||{}).flat();
+   for(const{r,k}of list){const type=r.shelf==='en'?'영어책':'한글책';
+    if(!have.some(b=>(r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title))){
+     const cv=r.cover&&!r.cover.startsWith('data:')?r.cover:'';
+     const a=await postS('add',{isbn:r.isbn||'',child,date,type,book:{title:r.title,author:(r.authors||[]).join(', '),publisher:r.publisher||'',series:r.series||'',cover:cv,level:'',field:'',type}});
+     if(r.status==='reading'&&a.record)await postS('update',{id:a.record.id,fields:{status:'읽는 중'}})}
+    sent[k]=1;localStorage.setItem('bbs:sent',JSON.stringify(sent))}}
+ }catch(e){}finally{syncing=false;if(syncAgain){syncAgain=false;syncBooks()}}}
+function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncBooks,1500)}
+
+render();syncSoon();
 // 12월 기록 불러오기: 처음 열 때 한 번, shelf-data.json 의 기록을 책장에 합쳐 넣어요 (이미 있는 책은 그대로 둠)
 (async()=>{try{
  const done=JSON.parse(localStorage.getItem('bbs:seeds')||'[]');
