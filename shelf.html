@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zf';
+const BUILD='1223zg';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -384,7 +384,7 @@ function renderShelf(){
  const cntOf=k=>db.recs.filter(r=>r.kid===k.id&&!isTime(r)&&r.status==='done').length;
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
- let h=`<div class="kids">${kids}<button class="kid" id="bMemo" style="margin-left:auto">✏️ 메모</button></div>
+ let h=`<div class="kids">${kids}<button class="kid" id="bMemo" style="margin-left:auto">📝 메모</button></div>
  <div class="rings" style="--rc:4">${['ko','en','focus','listen'].map(k=>{const m=minOf(k),book=k==='ko'||k==='en';
   return ring(k,SH[k],COL[k],book?(k==='ko'?S.koT:S.enT):m,book?'권':'분',m/GOALM[k],book?`${m}/${GOALM[k]}분`:`목표 ${GOALM[k]}분`)}).join('')}</div>`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
