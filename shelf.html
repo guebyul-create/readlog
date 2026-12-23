@@ -131,6 +131,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .vol .no{width:30px}
 .recent .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:700;color:#fff;padding:4px;word-break:keep-all}.recent img,.recent .ph{width:60px;height:82px;border-radius:4px;object-fit:cover;flex:none;box-shadow:1px 2px 5px #0003}
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
+.trow{display:flex;align-items:center;gap:6px;margin:14px 0 8px}.trow .tag{margin:0;min-width:0;white-space:nowrap}.rdk{margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px #0001}
 .note{padding:6px 16px 12px}.note textarea,#ned{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d8dccd;border-radius:12px;background:#fff;color:#222}.nl{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:0 1px 4px #0001;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 .tmb{font-size:11.5px;font-weight:700;background:#fff;border-radius:10px;padding:3px 9px;margin:0 2px;color:inherit}
@@ -166,7 +167,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223t';
+const BUILD='1223u';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -355,12 +356,12 @@ function openCal(ym){ym=ym||day().slice(0,7);const td=today(),[y,m]=ym.split('-'
 $('#bDay').onclick=()=>openCal();
 $('#bNow').onclick=()=>setDay(null);
 /* 읽는 중인 책을 그날 읽었다고 한 번에 남기기 (읽는 중은 그대로, 그날 권수와 구글시트에는 들어감) */
-function markRead(r){if(!r)return;if(readToday(r))return toast('이미 들어가 있어요');r.log.push({d:day(),min:0,part:1,up:1});r.log.sort((a,b)=>a.d.localeCompare(b.d));save();render();syncSoon();if($('#rdl'))openReading();toast(`${r.title} · ${pick?md(pick):'오늘'} 읽은 책에 넣었어요`)}
+function markRead(r){if(!r)return;if(readToday(r))return toast('이미 들어가 있어요');r.log.push({d:day(),min:0,part:1,up:1});r.log.sort((a,b)=>a.d.localeCompare(b.d));save();render();syncSoon();if($('#rdl'))openReading(openReading.k);toast(`${r.title} · ${pick?md(pick):'오늘'} 읽은 책에 넣었어요`)}
 /* 읽는 중인 책 + 최근 30일 안에 듣다 만 집중듣기 */
-function readingList(){const R=mine(),FD=R.filter(r=>r.shelf==='focus'&&!(r.pages&&lastTo(r)>=r.pages)&&dayDiff(lastDate(r),today())<=30);
+function readingList(k){const R=mine().filter(r=>!k||r.shelf===k),FD=R.filter(r=>r.shelf==='focus'&&!(r.pages&&lastTo(r)>=r.pages)&&dayDiff(lastDate(r),today())<=30);
  return R.filter(r=>r.status==='reading'&&(r.shelf==='ko'||r.shelf==='en')).concat(FD).sort((a,b)=>lastDate(b).localeCompare(lastDate(a)))}
-function openReading(){const L=readingList();
- openSheet(`<h3>📖 ${esc(kidName(db.cur))} 읽는중 ${L.length}권</h3><div id="rdl" class="shelf wrap">`+(L.length?L.map(r=>{const fo=r.shelf==='focus',at=fo?lastTo(r):r.page||0,pg=r.pages?Math.min(100,Math.round(at/r.pages*100)):0,done=readToday(r);
+function openReading(k){openReading.k=k;const L=readingList(k);
+ openSheet(`<h3>📖 ${esc(kidName(db.cur))} ${k?SH[k]+' ':''}읽는중 ${L.length}권</h3><div id="rdl" class="shelf wrap">`+(L.length?L.map(r=>{const fo=r.shelf==='focus',at=fo?lastTo(r):r.page||0,pg=r.pages?Math.min(100,Math.round(at/r.pages*100)):0,done=readToday(r);
   return `<div class="rdc"><button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${fo?'🎧 ':''}${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button><button class="rdb${done?' on':''}" ${fo?'data-fo':'data-rd'}="${r.id}">${fo?(done?'✓ 들음':'＋ 쪽수'):(done?'✓ ':'＋ ')+(pick?md(pick):'오늘')+' 읽음'}</button></div>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div><button class="btn sub" id="rdx">닫기</button>');
  const q=a=>$('#sheet').querySelectorAll(a),by=id=>db.recs.find(x=>x.id===id);
  q('.bk').forEach(b=>b.onclick=()=>openRec(by(b.dataset.id)));
@@ -373,7 +374,7 @@ function renderShelf(){
  const cntOf=k=>db.recs.filter(r=>r.kid===k.id&&!isTime(r)&&r.status==='done').length;
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
  const fmt=m=>m>=60?Math.floor(m/60)+'시간':m+'분';
- let h=`<div class="kids">${kids}<button class="kid" id="bRead" style="margin-left:auto">📖 읽는중 ${readingList().length}</button></div>
+ let h=`<div class="kids">${kids}<button class="kid" id="bMemo" style="margin-left:auto">✏️ 메모</button></div>
  <div class="rings" style="--rc:4">${['ko','en','focus','listen'].map(k=>{const m=minOf(k),book=k==='ko'||k==='en';
   return ring(k,SH[k],COL[k],book?(k==='ko'?S.koT:S.enT):m,book?'권':'분',m/GOALM[k],book?`${m}/${GOALM[k]}분`:`목표 ${GOALM[k]}분`)}).join('')}</div>`;
  for(const k of['ko','en','focus','listen']){if(filter!=='all'&&filter!==k)continue;
@@ -381,14 +382,15 @@ function renderShelf(){
   if(!showAll)L.sort((a,b)=>(a.added||'').localeCompare(b.added||''));
   const icon={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'}[k];
   const mon=k==='ko'||k==='en';
-  h+=`<div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]} <small>${L.length}권</small> <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
+  h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]} <small>${L.length}권</small> <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  h+=`<div class="tag">✏️ ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindNotes();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;openDay(k)});
- $('#bRead').onclick=openReading;
+ $('#bMemo').onclick=openMemo;
+ $('#main').querySelectorAll('[data-rdk]').forEach(b=>b.onclick=()=>openReading(b.dataset.rdk));
  $('#main').querySelectorAll('.kid[data-k]').forEach(b=>b.onclick=()=>{db.cur=b.dataset.k;save();render()});
  $('#kAdd').onclick=addKid;
  $('#main').querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>openWeek(b.dataset.wk));
@@ -898,7 +900,13 @@ function paintNotes(){const box=$('#nls');if(!box)return;const key=noteKey(),L=n
  box.querySelectorAll('.nl').forEach(b=>b.onclick=()=>editNote(key,L[+b.dataset.i]))}
 function addNote(){const v=$('#ntx').value.trim().replace(/\s*\n\s*/g,' / ');if(!v)return toast('적을 말을 먼저 써 주세요');
  const hm=new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false});
- db.nq=db.nq||[];db.nq.push({kid:db.cur,date:day(),line:`· ${pick?'':hm+' '}${v}`});delete noteDraft[noteKey()];$('#ntx').value='';save();paintNotes();toast('남겼어요');sendNotes()}
+ pushNote(v,hm);delete noteDraft[noteKey()];$('#ntx').value='';paintNotes()}
+function pushNote(v,hm){db.nq=db.nq||[];db.nq.push({kid:db.cur,date:day(),line:`· ${pick?'':hm+' '}${v}`});save();toast('남겼어요');sendNotes()}
+/* 위쪽 '메모' 버튼: 바로 적기 */
+function openMemo(){openSheet(`<h3>✏️ ${esc(kidName(db.cur))} 메모 · ${pick?md(pick):'오늘'}</h3><textarea id="ned" rows="4" placeholder="나눈 대화, 생각나는 것"></textarea><button class="btn" id="mok">남기기</button><button class="btn sub" id="mx">닫기</button>`);
+ $('#ned').focus();$('#mx').onclick=closeSheet;
+ $('#mok').onclick=()=>{const v=$('#ned').value.trim().replace(/\s*\n\s*/g,' / ');if(!v)return toast('적을 말을 먼저 써 주세요');
+  closeSheet();pushNote(v,new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}));paintNotes()}}
 async function sendNotes(){if(!hasPw()||noteBusy)return;noteBusy=true;
  try{while((db.nq||[]).length){const{kid,date}=db.nq[0],batch=db.nq.filter(x=>x.kid===kid&&x.date===date),child=kidName(kid);
    const j=await api('day',{child,date}),L=String((j.fields||{}).memo||'').split('\n').filter(t=>t.trim());
