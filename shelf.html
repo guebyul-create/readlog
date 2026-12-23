@@ -179,7 +179,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zs';
+const BUILD='1223zt';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -1032,7 +1032,7 @@ let pageBusy=false;
 async function syncPages(){if(!hasPw()||pageBusy)return;pageBusy=true;
  try{const sent=JSON.parse(localStorage.getItem('bbs:psent')||'{}'),d=today();
   for(const kid of db.kids){const value=db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en'||r.shelf==='focus')).map(r=>{const L=r.log.filter(l=>l.d===d);if(!L.length)return'';
-     const t=r.shelf==='focus'?L.map(pgTxt).filter(Boolean).join(', '):r.status==='reading'?(r.page?`${r.page}쪽까지`:''):(r.pages?`${r.pages}쪽`:'');return t?`${r.title} | ${t}`:''}).filter(Boolean).join('\n'),k=kid.name+'|'+d;
+     const t=r.shelf==='focus'?L.map(pgTxt).filter(Boolean).join(', '):r.status==='reading'&&r.page?`${r.page}쪽까지`:'';return t?`${r.title} | ${t}`:''}).filter(Boolean).join('\n'),k=kid.name+'|'+d;
    if(value&&sent[k]!==value){await postS('daySave',{child:kid.name,date:d,field:'x|쪽수목록',value});sent[k]=value;localStorage.setItem('bbs:psent',JSON.stringify(sent))}}}
  catch(e){}finally{pageBusy=false}}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();syncPages();sendTimes();sendNotes();sendRemoves()},1500)}
