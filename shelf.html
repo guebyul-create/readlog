@@ -130,7 +130,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .vol .no{width:30px}
 .recent .ph{display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;font-weight:700;color:#fff;padding:4px;word-break:keep-all}.recent img,.recent .ph{width:60px;height:82px;border-radius:4px;object-fit:cover;flex:none;box-shadow:1px 2px 5px #0003}
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
-.pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
+.pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 </style>
 <script async src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js"></script>
 </head>
@@ -154,7 +154,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223f';
+const BUILD='1223g';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -319,7 +319,7 @@ function renderShelf(){
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  const RD=R.filter(r=>r.status==='reading'&&(r.shelf==='ko'||r.shelf==='en')).sort((a,b)=>((lastOf(b.log)||{d:''}).d).localeCompare((lastOf(a.log)||{d:''}).d));
  h+=`<div class="tag">📖 읽는중 <small>${RD.length}권</small></div><div class="shelf">`+(RD.length?RD.map(r=>{const pg=r.pages?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;return `<button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div>';
- h+=`<div class="tag">📸 오늘기록</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden>`;
+ h+=`<div class="tag">📸 오늘기록</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden><p id="ost" style="padding:0 16px;font-size:12px;color:#8a9080"></p>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindPics();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en')return startScan(k);if(k==='month')return openList(k);if(k==='focus')return openFocus();if(k==='listen')return videoSheet();});
@@ -748,34 +748,60 @@ const hasPw=()=>!!SRV().pw;
 async function postS(action,data){
  const json=JSON.stringify(Object.assign({action},data));
  if(encodeURIComponent(json).length<5000)return api(action,data);
- const u=new TextEncoder().encode(json);let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));
- const enc=btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),SIZE=6500,n=Math.ceil(enc.length/SIZE),token=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+ const raw=typeof data.data==='string'&&data.data.length>3000,meta=raw?JSON.stringify(Object.assign({action},data,{data:''})):'';
+ let enc=raw?data.data:'';
+ if(!raw){const u=new TextEncoder().encode(json);let bin='';for(let i=0;i<u.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));enc=btoa(bin)}
+ enc=enc.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ const SIZE=6500,n=Math.ceil(enc.length/SIZE),token=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
  let next=0;
- await Promise.all(Array.from({length:6},async()=>{while(next<n){const i=next++;for(let t=0;;){try{await api('chunk',{token,i,part:enc.slice(i*SIZE,(i+1)*SIZE)});break}catch(e){if(++t>=3)throw e}}}}));
- return api('big',{token,n})}
+ await Promise.all(Array.from({length:8},async()=>{while(next<n){const i=next++;for(let t=0;;){try{await api('chunk',{token,i,part:enc.slice(i*SIZE,(i+1)*SIZE)});break}catch(e){if(++t>=3)throw e}}}}));
+ return api('big',raw?{token,n,meta}:{token,n})}
 function shrinkPic(file){return new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
- img.onload=()=>{const k=Math.min(1,1100/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.72).split(',')[1])};
+ img.onload=()=>{const k=Math.min(1,320/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);res(c.toDataURL('image/jpeg',.6).split(',')[1])};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('사진을 읽지 못했어요'))};img.src=url})}
-const picMem={},dayPicIds={};
-async function picSrc(id){if(!picMem[id]){const j=await api('photoGet',{id});picMem[id]=`data:${j.mime||'image/jpeg'};base64,${j.data}`}return picMem[id]}
+const picMem=(()=>{try{return JSON.parse(localStorage.getItem('bbs:th'))||{}}catch(e){return {}}})(),dayPicIds={},pending={};
+function keepThumbs(){try{localStorage.setItem('bbs:th',JSON.stringify(Object.fromEntries(Object.entries(picMem).filter(([k,v])=>v.length<60000).slice(-60))))}catch(e){}}
+async function picSrc(id){if(!picMem[id]){const j=await api('photoGet',{id});picMem[id]=`data:${j.mime||'image/jpeg'};base64,${j.data}`;keepThumbs()}return picMem[id]}
 function paintPics(key){const box=$('#pics');if(!box||key!==kidName(db.cur)+'|'+today())return;
  box.querySelectorAll('.pth').forEach(x=>x.remove());
  (dayPicIds[key]||[]).forEach(id=>{const im=document.createElement('img');im.className='pth';im.alt='';if(picMem[id])im.src=picMem[id];else picSrc(id).then(u=>im.src=u).catch(()=>{});
-  im.onclick=()=>openPic(id,key);box.insertBefore(im,$('#padd'))})}
+  im.onclick=()=>openPic(id,key);box.insertBefore(im,$('#padd'))});
+ (pending[key]||[]).forEach(u=>{const im=document.createElement('img');im.className='pth up';im.alt='';im.src=u;box.insertBefore(im,$('#padd'))});paintOrig()}
 async function loadPics(){if(!hasPw())return;const child=kidName(db.cur),date=today(),key=child+'|'+date;paintPics(key);
  try{const j=await api('day',{child,date});dayPicIds[key]=((j.photos&&j.photos[DAY_SEC])||[]).map(x=>typeof x==='string'?x:x.id);paintPics(key)}catch(e){}}
 function openPic(id,key){const [child,date]=key.split('|');
  openSheet(`<img src="${picMem[id]||''}" alt="" style="width:100%;border-radius:12px"><button class="btn sub" id="pdel">사진 지우기</button><button class="btn sub" id="pcl">닫기</button>`);
  $('#pcl').onclick=closeSheet;
  $('#pdel').onclick=async()=>{if(!confirm('이 사진을 지울까요?'))return;try{await api('photoDel',{child,date,id});dayPicIds[key]=dayPicIds[key].filter(x=>x!==id);closeSheet();paintPics(key)}catch(e){toast('지우지 못했어요')}}}
+/* 원본 사진: 폰에 잠깐 담아 두고 뒤에서 드라이브로 올림 (앱을 닫으면 다음에 열 때 이어서) */
+const ORIG_SEC='x|오늘기록원본';
+let origLeft=0,origErr='',origBusy=false;
+function origDb(){return new Promise((res,rej)=>{const r=indexedDB.open('bbs-orig',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function origTx(mode,fn){const d=await origDb();return new Promise((res,rej)=>{const t=d.transaction('q',mode),q=fn(t.objectStore('q'));t.oncomplete=()=>{d.close();res(q.result)};t.onerror=t.onabort=()=>{d.close();rej(t.error)}})}
+const origAdd=x=>origTx('readwrite',s=>s.add(x));
+const b64=blob=>new Promise((res,rej)=>{const f=new FileReader();f.onload=()=>res(f.result.split(',')[1]);f.onerror=()=>rej(f.error);f.readAsDataURL(blob)});
+function paintOrig(){const e=$('#ost');if(!e)return;e.textContent=!origLeft?'':origErr?`원본 ${origLeft}장 아직 못 올렸어요 (${origErr}) · 눌러서 다시`:`원본 ${origLeft}장 드라이브에 올리는 중… 앱을 켜 두세요`}
+async function origRun(){if(origBusy||!hasPw())return;origBusy=true;origErr='';
+ try{for(;;){const keys=await origTx('readonly',s=>s.getAllKeys());origLeft=keys.length;paintOrig();if(!keys.length)break;
+   const x=await origTx('readonly',s=>s.get(keys[0]));
+   await postS('photoAdd',{child:x.child,date:x.date,sec:ORIG_SEC,data:await b64(x.blob),mime:x.type});
+   await origTx('readwrite',s=>s.delete(keys[0]))}}
+ catch(e){origErr=(e&&e.message)||'실패'}
+ origBusy=false;paintOrig()}
 function bindPics(){
+ $('#ost').onclick=origRun;
  $('#padd').onclick=()=>{if(!hasPw())return toast('첫 화면 설정에서 비밀번호를 먼저 넣어 주세요');$('#pin').click()};
  $('#pin').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
-  const child=kidName(db.cur),date=today(),key=child+'|'+date;let ok=0;
-  for(let i=0;i<files.length;i++){toast(`사진 올리는 중 ${i+1} / ${files.length}`,120000);
-   try{const data=await shrinkPic(files[i]),j=await postS('photoAdd',{child,date,sec:DAY_SEC,data,mime:'image/jpeg'});picMem[j.id]='data:image/jpeg;base64,'+data;(dayPicIds[key]=dayPicIds[key]||[]).push(j.id);ok++;paintPics(key)}catch(err){}}
-  toast(ok===files.length?`사진 ${ok}장을 저장했어요`:`사진 ${files.length}장 중 ${ok}장만 저장했어요. 다시 올려 주세요`,ok===files.length?2000:6000)};
+  const child=kidName(db.cur),date=today(),key=child+'|'+date,items=[];
+  for(const f of files){try{const url=await shrinkPic(f);items.push({f,url:'data:image/jpeg;base64,'+url});(pending[key]=pending[key]||[]).push(items[items.length-1].url);paintPics(key)}catch(err){}}
+  let ok=0;
+  for(const it of items){
+   try{const j=await postS('photoAdd',{child,date,sec:DAY_SEC,data:it.url.split(',')[1],mime:'image/jpeg'});picMem[j.id]=it.url;keepThumbs();(dayPicIds[key]=dayPicIds[key]||[]).push(j.id);ok++;
+    await origAdd({child,date,type:it.f.type||'image/jpeg',blob:it.f}).catch(()=>toast('원본을 올릴 준비를 못 했어요',4000))}catch(err){}
+   pending[key].splice(pending[key].indexOf(it.url),1);paintPics(key)}
+  if(ok<files.length)toast(`사진 ${files.length}장 중 ${ok}장만 저장했어요. 다시 올려 주세요`,6000);
+  origRun()};
  loadPics()}
 /* 오늘 책장에 기록한 한글책·영어책을 구글시트에도 남김 (/새일정에서 불러올 수 있게). 한 번 보낸 책은 다시 안 보냄 */
 let syncing=false,syncAgain=false,syncT=0;
@@ -795,7 +821,7 @@ async function syncBooks(){if(!hasPw())return;if(syncing){syncAgain=true;return}
  }catch(e){}finally{syncing=false;if(syncAgain){syncAgain=false;syncBooks()}}}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncBooks,1500)}
 
-render();syncSoon();
+render();syncSoon();origRun();
 // 12월 기록 불러오기: 처음 열 때 한 번, shelf-data.json 의 기록을 책장에 합쳐 넣어요 (이미 있는 책은 그대로 둠)
 (async()=>{try{
  const done=JSON.parse(localStorage.getItem('bbs:seeds')||'[]');
