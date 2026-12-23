@@ -35,7 +35,7 @@ main{padding:0 16px calc(120px + env(safe-area-inset-bottom));max-width:760px;ma
 .tag.ko{background:var(--koBg);color:var(--ko)}.tag.en{background:var(--enBg);color:var(--en)}.tag.focus{background:var(--foBg);color:var(--fo)}.tag.listen{background:var(--liBg);color:#c0306f}
 .tag small{font-weight:500;opacity:.8}
 /* 책장: 표지가 보이게 가로로 쭉 */
-.shelf{background:var(--card);border-radius:18px;padding:12px 10px 14px;box-shadow:0 2px 10px #00000010,inset 0 -6px 0 #0000000a;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;min-height:100px}
+.shelf{background:var(--card);border-radius:18px;padding:12px 14px 14px;box-shadow:0 2px 10px #00000010,inset 0 -6px 0 #0000000a;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 14px;scrollbar-width:none;min-height:100px}
 .shelf::-webkit-scrollbar{display:none}
 .shelf.wrap{flex-wrap:wrap;overflow:visible;gap:14px 12px}
 .bk{position:relative}.bk .no{position:absolute;top:4px;left:4px;z-index:2;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#222;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
@@ -45,7 +45,7 @@ main{padding:0 16px calc(120px + env(safe-area-inset-bottom));max-width:760px;ma
 .bk .ph{width:96px;height:130px;border-radius:5px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-size:12px;font-weight:700;color:#fff;box-shadow:2px 3px 8px #0003;word-break:keep-all}
 .bk .n{position:absolute;left:5px;bottom:36px;min-width:20px;height:20px;border-radius:10px;color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #fff}
 .bk.ko .n{background:var(--ko)}.bk.en .n{background:var(--en)}.bk.focus .n{background:var(--fo)}.bk.listen .n{background:var(--li)}.bk.listen .n{bottom:36px}
-.bk .t{font-size:11.5px;margin-top:6px;line-height:1.3;min-height:2.6em;width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.bk .t{font-weight:700;text-align:center;font-size:11.5px;margin-top:6px;line-height:1.3;min-height:2.6em;width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
 .rdc{flex:none;width:96px;align-self:flex-start}.rdb{width:100%;margin-top:6px;padding:6px 0;border-radius:14px;border:1px solid #d8dccd;background:#fff;font-size:12px;font-weight:700}.rdb.on{background:#3f8f55;border-color:#3f8f55;color:#fff}
 .bk .prog{height:4px;border-radius:2px;background:#0001;margin-top:4px;overflow:hidden}.bk .prog i{display:block;height:100%;background:var(--pt)}
 .empty{color:var(--sub);font-size:13px;padding:22px 10px;width:100%;text-align:center}
@@ -134,7 +134,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .trow{display:flex;align-items:center;gap:6px;margin:14px 0 8px}.trow .tag{margin:0;min-width:0;white-space:nowrap}.rdk{margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px #0001}
 .bcode{width:74px;height:40px;fill:currentColor;vertical-align:middle;margin-right:10px;background:#fff;color:#111;border-radius:5px;padding:3px 2px}
 .chips.one{flex-wrap:nowrap!important;gap:6px!important}.chips.one .chip{flex:1 1 0;min-width:0;padding-left:0!important;padding-right:0!important;white-space:nowrap;font-size:13px;text-align:center}
-.bk .nt{font-size:11px;color:#1a56db;line-height:1.3;max-width:96px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+.bk .nt{box-sizing:border-box;width:100%;padding:0 3px;text-align:center;font-size:11px;color:#1a56db;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}
 .note{padding:6px 16px 12px}.note textarea,#ned,#bnote,#fnote{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d8dccd;border-radius:12px;background:#fff;color:#222}.nl{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:0 1px 4px #0001;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 .tmb{font-size:11.5px;font-weight:700;background:#fff;border-radius:10px;padding:3px 9px;margin:0 2px;color:inherit}
@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zh';
+const BUILD='1223zi';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
