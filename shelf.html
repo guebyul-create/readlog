@@ -165,7 +165,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223n';
+const BUILD='1223o';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -845,9 +845,10 @@ function takeTimes(kid,date,f){let ch=false;db.tm=db.tm||{};for(const k in TM_F)
  if((t&&t.dirty)||(t?t.m:0)===m)continue;db.tm[key]={m};ch=true}if(ch){save();render()}}
 function openTime(k){const key=tmKey(k),cur=((db.tm||{})[key]||{}).m||'';
  openSheet(`<h3>⏱ ${esc(kidName(db.cur))} ${SH[k]} 읽은 시간${pick?' · '+md(pick):''}</h3><div class="row"><input type="number" id="tmv" inputmode="numeric" placeholder="분" value="${cur}"><span>분</span></div>
- <div class="chips">${[10,20,30,40,60,90].map(m=>`<button class="chip g" data-q="${m}">${minTxt(m)}</button>`).join('')}</div>
+ <div class="chips">${[5,10,20,30,40,60].map(m=>`<button class="chip g" data-q="${m}">＋${minTxt(m)}</button>`).join('')}<button class="chip" id="tm0">지우기</button></div>
  <button class="btn" id="tmok">저장</button><button class="btn sub" id="tmx">닫기</button>`);
- $('#sheet').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#tmv').value=b.dataset.q});
+ $('#sheet').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#tmv').value=(+$('#tmv').value||0)+ +b.dataset.q});
+ $('#tm0').onclick=()=>{$('#tmv').value=''};
  $('#tmx').onclick=closeSheet;
  $('#tmok').onclick=()=>{db.tm=db.tm||{};db.tm[key]={m:Math.max(0,Math.round(+$('#tmv').value||0)),dirty:1};save();closeSheet();render();sendTimes()}}
 function bindPics(){
