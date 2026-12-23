@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zg';
+const BUILD='1223zh';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -305,7 +305,8 @@ function openDay(k){const L=mine().filter(r=>r.shelf===k&&readToday(r)).sort(new
 const noteDay=r=>r.log.some(l=>l.d===day())?day():((r.log[r.log.length-1]||{}).d||day());
 /* 마지막에 넣은(찍은) 것이 맨 앞 */
 const regAt=r=>r.at||Date.parse(r.added)||0,newest=(a,b)=>regAt(b)-regAt(a);
-const noteOf=(r,d)=>r.log.filter(l=>l.d===d&&l.note).map(l=>l.note).join(' / ');
+const uniqNote=t=>[...new Set(String(t||'').split(' / ').map(x=>x.trim()).filter(Boolean))].join(' / ');
+const noteOf=(r,d)=>uniqNote(r.log.filter(l=>l.d===d&&l.note).map(l=>l.note).join(' / '));
 const BARCODE='<svg class="bcode" viewBox="0 0 106 57" aria-hidden="true"><path d="M8 0h1v52h-1zM10 0h1v52h-1zM12 0h3v46h-3zM16 0h2v46h-2zM21 0h1v46h-1zM24 0h1v46h-1zM28 0h1v46h-1zM31 0h1v46h-1zM35 0h1v46h-1zM37 0h2v46h-2zM40 0h2v46h-2zM44 0h2v46h-2zM48 0h1v46h-1zM51 0h2v46h-2zM54 0h1v52h-1zM56 0h1v52h-1zM58 0h1v46h-1zM63 0h1v46h-1zM65 0h1v46h-1zM67 0h3v46h-3zM72 0h1v46h-1zM75 0h3v46h-3zM79 0h1v46h-1zM81 0h1v46h-1zM86 0h1v46h-1zM90 0h1v46h-1zM93 0h1v46h-1zM96 0h3v46h-3zM100 0h1v52h-1zM102 0h1v52h-1z"/><text x="1" y="55" font-size="9" font-family="monospace" textLength="5" lengthAdjust="spacingAndGlyphs">9</text><text x="13" y="55" font-size="9" font-family="monospace" textLength="38" lengthAdjust="spacingAndGlyphs">788912</text><text x="59" y="55" font-size="9" font-family="monospace" textLength="38" lengthAdjust="spacingAndGlyphs">345675</text></svg>';
 const ICON={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'};
 function openWeek(k){const R=mine().filter(r=>r.shelf===k),days=[],book=k==='ko'||k==='en';
@@ -395,7 +396,7 @@ function renderShelf(){
   h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]}${k==='ko'||k==='en'?` <small>${L.length}권</small>`:''} <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll?`<span class="no">${L.length-i}</span>`:''}${cover(r)}<div class="t">${esc(r.title)}</div>${noteOf(r,noteDay(r))?`<div class="nt">${esc(noteOf(r,noteDay(r)))}</div>`:''}${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
- h+=`<div class="tag">✏️ ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
+ h+=`<div class="tag">📝 ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindNotes();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;openDay(k)});
@@ -462,7 +463,7 @@ function focusEntry(r){
  <div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${lt?lt+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div>
  <label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="fend" style="width:22px;height:22px;flex:none"> ✅ 끝까지 다 들었어요</label>
  <div class="row"><input type="number" id="fm" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div>
- <div class="row"><textarea id="fnote" rows="2" placeholder="이 책 메모 (선택)"></textarea></div>
+ <div class="row"><textarea id="fnote" rows="2" placeholder="메모 (선택)"></textarea></div>
  <div class="row"><input type="date" id="fd" value="${day()}" max="${today()}"></div>
  <button class="btn" id="fok">저장</button><button class="btn sub" id="fcn">닫기</button>`);
  $('#fcn').onclick=openFocus;
@@ -623,7 +624,7 @@ function bookSheet(isbn,b,fromScan,kidInit,shelfInit){
   ${shelf==='focus'?`<div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${exFo&&lastTo(exFo)?lastTo(exFo)+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div><div class="row"><input type="number" id="min" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div><label class="row" style="gap:8px;font-weight:700"><input type="checkbox" id="fend" style="width:22px;height:22px;flex:none"> ✅ 끝까지 다 들었어요</label>`:
    `<div class="chips" style="margin:0"><button class="chip g${mode==='done'?' on':''}" data-m="done">다 읽음</button><button class="chip g${mode==='reading'?' on':''}" data-m="reading">읽는 중</button><button class="chip g${mode==='mom'?' on':''}" data-m="mom">👩 엄마책</button></div>
     ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}`}
-  <div class="row"><textarea id="bnote" rows="2" placeholder="이 책 메모 (선택)"></textarea></div>
+  <div class="row"><textarea id="bnote" rows="2" placeholder="메모 (선택)"></textarea></div>
 
   <div class="row"><input type="date" id="dt" value="${day()}" max="${today()}"></div>
   <button class="btn" id="ok">${shelf==='focus'?(ex?'이어서 기록하기':'기록하기'):(mode==='reading'?'읽는 중':mode==='mom'?'엄마책':'읽음')}</button>
@@ -668,7 +669,7 @@ function openRec(r){
  ${kidChips(r.kid,'data-rk',1)}
  ${r.description?`<div class="desc open">${esc(r.description)}</div>`:''}
  <div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>
- <div class="card" style="margin-top:12px"><b style="font-size:13px">✏️ 이 책 메모</b><textarea id="bnote" rows="3" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
+ <div class="card" style="margin-top:12px"><b style="font-size:13px">📝 메모</b><textarea id="bnote" rows="3" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
  ${isFo(r)?'<button class="btn" id="again">＋ 쪽수 기록하기</button>':r.status==='reading'?'<button class="btn" id="fin">✅ 다 읽었어요</button>':''}
  <button class="btn sub" id="mv">닫기</button>`);
  const setRc=u=>{r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};coverTarget=setRc;$('#rph').onclick=async()=>{const u=await pickPhoto();if(u)setRc(u)};
@@ -921,7 +922,7 @@ function addNote(){const v=$('#ntx').value.trim().replace(/\s*\n\s*/g,' / ');if(
  pushNote(v,hm);delete noteDraft[noteKey()];$('#ntx').value='';paintNotes()}
 function pushNote(v,hm){db.nq=db.nq||[];db.nq.push({kid:db.cur,date:day(),line:`· ${pick?'':hm+' '}${v}`});save();toast('남겼어요');sendNotes()}
 /* 위쪽 '메모' 버튼: 바로 적기 */
-function openMemo(){openSheet(`<h3>✏️ ${esc(kidName(db.cur))} 메모 · ${pick?md(pick):'오늘'}</h3><textarea id="ned" rows="4" placeholder="나눈 대화, 생각나는 것"></textarea><button class="btn" id="mok">남기기</button><button class="btn sub" id="mx">닫기</button>`);
+function openMemo(){openSheet(`<h3>📝 ${esc(kidName(db.cur))} 메모 · ${pick?md(pick):'오늘'}</h3><textarea id="ned" rows="4" placeholder="나눈 대화, 생각나는 것"></textarea><button class="btn" id="mok">남기기</button><button class="btn sub" id="mx">닫기</button>`);
  $('#ned').focus();$('#mx').onclick=closeSheet;
  $('#mok').onclick=()=>{const v=$('#ned').value.trim().replace(/\s*\n\s*/g,' / ');if(!v)return toast('적을 말을 먼저 써 주세요');
   closeSheet();pushNote(v,new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',hour12:false}));paintNotes()}}
@@ -933,7 +934,7 @@ async function sendNotes(){if(!hasPw()||noteBusy)return;noteBusy=true;
    db.notes=db.notes||{};db.notes[kid+'|'+date]=value;db.nq=db.nq.filter(x=>!batch.includes(x));save();paintNotes()}}
  catch(e){}finally{noteBusy=false}}
 function editNote(key,l){const[kid,date]=key.split('|');
- openSheet(`<h3>✏️ 기록 고치기</h3><textarea id="ned" rows="4">${esc(l.t)}</textarea><button class="btn" id="neok">저장</button><button class="btn sub" id="nedel">지우기</button><button class="btn sub" id="nex">닫기</button>`);
+ openSheet(`<h3>📝 기록 고치기</h3><textarea id="ned" rows="4">${esc(l.t)}</textarea><button class="btn" id="neok">저장</button><button class="btn sub" id="nedel">지우기</button><button class="btn sub" id="nex">닫기</button>`);
  const change=async v=>{
   if(l.wait){const q=db.nq.find(x=>x.kid===kid&&x.date===date&&x.line===l.t);if(q){if(v)q.line=v;else db.nq.splice(db.nq.indexOf(q),1)}save();closeSheet();paintNotes();return sendNotes()}
   try{const child=kidName(kid),j=await api('day',{child,date}),L=String((j.fields||{}).memo||'').split('\n').filter(t=>t.trim()),i=L.indexOf(l.t);
@@ -959,7 +960,7 @@ async function syncBooks(){if(!hasPw())return;if(syncing){syncAgain=true;return}
     const j=await api('day',{child,date:d}),have=Object.values(j.books||{}).flat();
     for(const{r,k,note,was}of rest){const f=r.shelf==='focus',type=r.shelf==='ko'?'한글책':'영어책';
      const old=have.find(b=>(b.status==='집중듣기')===f&&((r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title)));
-     if(old){let m=String(old.memo||'');if(was)m=m.replace(was,'').trim();if(note&&!m.includes(note))m=[m,note].filter(Boolean).join(' ');if(m!==String(old.memo||''))await postS('update',{id:old.id,fields:{memo:m}})}
+     if(old){let m=String(old.memo||'');if(was)m=m.replace(was,'').trim();if(note&&!m.includes(note))m=[m,note].filter(Boolean).join(' ');m=uniqNote(m);if(m!==String(old.memo||''))await postS('update',{id:old.id,fields:{memo:m}})}
      else{
       const cv=r.cover&&!r.cover.startsWith('data:')?r.cover:'';
       const a=await postS('add',{isbn:r.isbn||'',child,date:d,type,book:{title:r.title,author:(r.authors||[]).join(', '),publisher:r.publisher||'',series:r.series||'',cover:cv,level:'',field:'',type}});
