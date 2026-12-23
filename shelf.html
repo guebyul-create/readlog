@@ -136,6 +136,11 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .chips.one{flex-wrap:nowrap!important;gap:6px!important}.chips.one .chip{flex:1 1 0;min-width:0;padding-left:0!important;padding-right:0!important;white-space:nowrap;font-size:13px;text-align:center}
 .bk .nt{box-sizing:border-box;width:100%;padding:0 3px;text-align:center;font-size:11px;color:#1a56db;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}
 .rc{font-weight:700;margin-top:6px}
+.sheet.cmp .bi .ds{-webkit-line-clamp:3;margin-top:3px}.sheet.cmp .bi .ds.open{-webkit-line-clamp:unset}.sheet.cmp .rc{margin-top:3px}
+.sheet.cmp .card{margin-top:8px!important;padding:8px 10px!important}.sheet.cmp .btn{margin-top:6px!important;padding:9px!important;font-size:14px!important}
+.sheet.cmp .chips{margin:6px 0!important;flex-wrap:nowrap}.sheet.cmp .chip{padding-top:6px!important;padding-bottom:6px!important}.sheet.cmp .row{margin:6px 0!important}
+.sheet.cmp #rpgr:not([style*="none"]){display:flex}.sheet.cmp #rpg{padding:7px 10px}
+.sheet.cmp #bnote{padding:8px 10px;margin-top:4px}.sheet.cmp #rph{margin-top:4px!important;padding:3px 0!important}
 .bi .ds{margin-top:6px;font-size:12.5px;line-height:1.5;color:#444;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.bi .ds.open{-webkit-line-clamp:unset;display:block}
 .note{padding:6px 16px 12px}.note textarea,#ned,#bnote,#fnote{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d8dccd;border-radius:12px;background:#fff;color:#222}.nl{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:0 1px 4px #0001;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
@@ -172,7 +177,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zn';
+const BUILD='1223zp';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -608,7 +613,7 @@ const aladin=q=>'https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget
 const aladinBtn=(q,label='🛒 알라딘에서 찾기')=>q?`<a class="btn sub" href="${aladin(q)}" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">${label}</a>`:'';
 /* ============ 시트 ============ */
 const dim=$('#dim');
-function openSheet(h){coverTarget=null;$('#sheet').innerHTML=h;dim.classList.add('on')}
+function openSheet(h){coverTarget=null;$('#sheet').classList.remove('cmp');$('#sheet').innerHTML=h;dim.classList.add('on')}
 function closeSheet(){coverTarget=null;dim.classList.remove('on');if(scanning)resume()}
 dim.addEventListener('click',e=>{if(e.target===dim)closeSheet()});
 
@@ -671,13 +676,14 @@ function bookSheet(isbn,b,fromScan,kidInit,shelfInit){
 function openRec(r){
  if(r.shelf==='listen')return openVid(r);
  const logs=isFo(r)?(r.log.slice().reverse().map(l=>`${shortD(l.d)} · ${pgTxt(l)||'기록'}`).join('<br>')||'기록 없음'):([...new Set(r.log.map(l=>l.d))].sort().reverse().map(d=>`${fullD(d)} ${r.log.some(l=>l.d===d&&!l.part)?'읽음':'읽는 중'}`).join('<br>')||'기록 없음');
- openSheet(`<div class="bi"><div style="flex:none;width:92px">${cover(r,'')}<button class="pill" id="rph" style="margin-top:8px;width:100%;font-size:12px;padding:5px 0">수정</button></div><div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}${r.publisher?' · '+esc(r.publisher):''}</p>${r.description?`<p class="ds" id="ds">${esc(r.description)}</p>`:''}<p class="rc">${isFo(r)?`${r.log.length}번 들음${r.fin?' · 끝까지':lastTo(r)?` · ${lastTo(r)}쪽까지`:''}`:[r.status==='reading'?`📖 읽는 중${r.page?` ${r.page}쪽`:''}`:'',r.log.some(l=>!l.part)?`${r.log.filter(l=>!l.part).length}번 읽음`:'',r.log.some(l=>l.mom)?'👩 엄마책':''].filter(Boolean).join(' · ')}</div></div></div>
- <div class="card" style="margin-top:12px"><b style="font-size:13px">📝 메모</b><textarea id="bnote" rows="3" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
+ openSheet(`<div class="bi"><div style="flex:none;width:92px">${cover(r,'')}<button class="pill" id="rph" style="margin-top:8px;width:100%;font-size:12px;padding:5px 0">수정</button></div><div style="min-width:0"><h4>${esc(r.title)}</h4><p>${esc((r.authors||[]).join(', '))}${r.publisher?' · '+esc(r.publisher):''}</p>${r.description?`<p class="ds" id="ds">${esc(r.description)}</p>`:''}<p class="rc">${isFo(r)?`${r.log.length}번 들음${r.fin?' · 끝까지':lastTo(r)?` · ${lastTo(r)}쪽까지`:''}`:[r.status==='reading'?`📖 읽는 중${r.page?` ${r.page}쪽`:''}`:'',r.log.some(l=>!l.part)?`${r.log.filter(l=>!l.part).length}번 읽음 (${[...new Set(r.log.filter(l=>!l.part).map(l=>md(l.d)))].slice(-3).join(', ')})`:'',r.log.some(l=>l.mom)?'👩 엄마책':''].filter(Boolean).join(' · ')}</div></div></div>
+ <div class="card" style="margin-top:12px"><b style="font-size:13px">📝 메모</b><textarea id="bnote" rows="2" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
  ${kidChips(r.kid,'data-rk',1)}
-  <div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>
- ${isFo(r)?'':`<div class="card" style="margin-top:12px"><b style="font-size:13px">${pick?md(pick):'오늘'} 어디까지 읽었나요?</b><div class="chips"><button class="chip g${r.status==='reading'?' on':''}" data-st="reading">📖 읽는 중</button><button class="chip g${r.status==='reading'?'':' on'}" data-st="done">✅ 다 읽음</button></div><div class="row" id="rpgr"${r.status==='reading'?'':' style="display:none"'}><input type="number" id="rpg" inputmode="numeric" placeholder="몇 쪽까지 (선택)" value="${r.status==='reading'&&r.page?r.page:''}"><span>쪽</span></div><button class="btn" id="stsave">읽음 저장</button></div>`}
+  ${isFo(r)?`<div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>`:''}
+ ${isFo(r)?'':`<div class="card" style="margin-top:12px"><div class="chips"><button class="chip g${r.status==='reading'?' on':''}" data-st="reading">📖 읽는 중</button><button class="chip g${r.status==='reading'?'':' on'}" data-st="done">✅ 다 읽음</button></div><div class="row" id="rpgr"${r.status==='reading'?'':' style="display:none"'}><input type="number" id="rpg" inputmode="numeric" placeholder="몇 쪽까지 (선택)" value="${r.status==='reading'&&r.page?r.page:''}"><span>쪽</span></div><button class="btn" id="stsave">읽음 저장</button></div>`}
  ${isFo(r)?'<button class="btn" id="again">＋ 쪽수 기록하기</button>':''}
  <button class="btn sub" id="mv">닫기</button>`);
+ $('#sheet').classList.add('cmp');
  const setRc=u=>{r.cover=u;save();render();openRec(r);toast('표지를 바꿨어요')};coverTarget=setRc;$('#rph').onclick=async()=>{const u=await pickPhoto();if(u)setRc(u)};
  if($('#ds'))$('#ds').onclick=()=>$('#ds').classList.toggle('open');
  $('#nsave').onclick=()=>{const v=$('#bnote').value.trim().replace(/\s*\n\s*/g,' / '),d=noteDay(r),L=r.log.filter(l=>l.d===d),was=noteOf(r,d);
