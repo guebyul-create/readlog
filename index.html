@@ -2788,7 +2788,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) { if
   if (ipad && alone) document.body.classList.add('ipad'); }
 // 시작
 render(); renderPend();
-if (!st.pw) openSettings(); else { flush(); load(); }
+// 앱을 열면 바로 한글책·영어책 화면 (위쪽 '돌아가기'를 누르면 읽은책·읽을책 탭)
+if (!st.pw) openSettings(); else { openShelf(); flush(); load(); }
 // 인식기 미리 준비 (첫 스캔을 빠르게)
 setTimeout(() => { try { makeDetector().detect(new ImageData(8, 8)).catch(() => {}); } catch (e) {} }, 500);
 </script>
