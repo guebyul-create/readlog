@@ -140,6 +140,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .sheet.cmp .card{margin-top:8px!important;padding:8px 10px!important}.sheet.cmp .btn{margin-top:6px!important;padding:9px!important;font-size:14px!important}
 .sheet.cmp .chips{margin:6px 0!important;flex-wrap:nowrap}.sheet.cmp .chip{padding-top:6px!important;padding-bottom:6px!important}.sheet.cmp .row{margin:6px 0!important}
 .sheet.cmp #rpgr:not([style*="none"]){display:flex}.sheet.cmp #rpg{padding:7px 10px}
+.sheet.cmp .row.cnt{gap:12px;justify-content:flex-start}.sheet.cmp .row.cnt .pill{flex:none;min-width:44px;font-size:18px;padding:3px 0}.sheet.cmp .row.cnt #cn{font-size:17px;min-width:20px;text-align:center}
 .sheet.cmp #bnote{padding:8px 10px;margin-top:4px}.sheet.cmp #rph{margin-top:4px!important;padding:3px 0!important}
 .bi .ds{margin-top:6px;font-size:12.5px;line-height:1.5;color:#444;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}.bi .ds.open{-webkit-line-clamp:unset;display:block}
 .note{padding:6px 16px 12px}.note textarea,#ned,#bnote,#fnote{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d8dccd;border-radius:12px;background:#fff;color:#222}.nl{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:0 1px 4px #0001;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
@@ -177,7 +178,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zp';
+const BUILD='1223zq';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -373,6 +374,22 @@ function openCal(ym){ym=ym||day().slice(0,7);const td=today(),[y,m]=ym.split('-'
  $('#sheet').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setDay(b.dataset.d))}
 $('#bDay').onclick=()=>openCal();
 $('#bNow').onclick=()=>setDay(null);
+/* 읽은 횟수 고치기: 줄일 때는 같은 날 겹친 기록부터 지우고, 기록이 하나도 안 남는 날은 저장 시트에서도 뺌 */
+function setCount(r,n){const done=()=>r.log.filter(l=>!l.part);
+ while(done().length>n){const L=done(),x=[...L].reverse().find(a=>L.some(b=>b!==a&&b.d===a.d))||L[L.length-1];
+  r.log.splice(r.log.indexOf(x),1);const same=r.log.find(l=>l.d===x.d);
+  if(same){if(x.note)same.note=uniqNote([same.note,x.note].filter(Boolean).join(' / '));if(x.mom&&!same.part)same.mom=1}
+  else{db.rm=db.rm||[];db.rm.push({kid:r.kid,d:x.d,isbn:r.isbn||'',title:r.title})}}
+ while(done().length<n){r.log.push({d:day(),min:0,up:1});db.rm=(db.rm||[]).filter(q=>!(q.kid===r.kid&&q.d===day()&&q.title===r.title))}
+ r.log.sort((a,b)=>a.d.localeCompare(b.d));if(!done().length)r.status='reading';save();render();syncSoon();sendRemoves()}
+let rmBusy=false;
+async function sendRemoves(){if(!hasPw()||rmBusy)return;rmBusy=true;
+ try{while((db.rm||[]).length){const q=db.rm[0],child=kidName(q.kid),j=await api('day',{child,date:q.d});
+   const old=Object.values(j.books||{}).flat().find(b=>b.status!=='집중듣기'&&((q.isbn&&b.isbn===q.isbn)||tNorm(b.title)===tNorm(q.title)));
+   if(old)await api('remove',{id:old.id});
+   const sent=JSON.parse(localStorage.getItem('bbs:sent')||'{}'),pre=[child,q.d,q.isbn||tNorm(q.title)].join('|');Object.keys(sent).forEach(k=>{if(k===pre||k.startsWith(pre+'|'))delete sent[k]});localStorage.setItem('bbs:sent',JSON.stringify(sent));
+   db.rm=db.rm.filter(x=>x!==q);save()}}
+ catch(e){}finally{rmBusy=false}}
 /* 그날의 읽기 상태(읽는 중·다 읽음) 저장 */
 function saveProgress(r,st,pg){const d=day();let l=[...r.log].reverse().find(x=>x.d===d);
  if(!l){l={d,min:0};r.log.push(l);r.log.sort((a,b)=>a.d.localeCompare(b.d))}
@@ -680,7 +697,7 @@ function openRec(r){
  <div class="card" style="margin-top:12px"><b style="font-size:13px">📝 메모</b><textarea id="bnote" rows="2" placeholder="아이가 한 말, 느낀 점">${esc(noteOf(r,noteDay(r)))}</textarea><button class="btn" id="nsave">메모 저장</button></div>
  ${kidChips(r.kid,'data-rk',1)}
   ${isFo(r)?`<div class="card" style="margin-top:12px;font-size:13px"><b>${isFo(r)?'날짜별 기록':'읽은 날'}</b><br>${logs}</div>`:''}
- ${isFo(r)?'':`<div class="card" style="margin-top:12px"><div class="chips"><button class="chip g${r.status==='reading'?' on':''}" data-st="reading">📖 읽는 중</button><button class="chip g${r.status==='reading'?'':' on'}" data-st="done">✅ 다 읽음</button></div><div class="row" id="rpgr"${r.status==='reading'?'':' style="display:none"'}><input type="number" id="rpg" inputmode="numeric" placeholder="몇 쪽까지 (선택)" value="${r.status==='reading'&&r.page?r.page:''}"><span>쪽</span></div><button class="btn" id="stsave">읽음 저장</button></div>`}
+ ${isFo(r)?'':`<div class="card" style="margin-top:12px"><div class="chips"><button class="chip g${r.status==='reading'?' on':''}" data-st="reading">📖 읽는 중</button><button class="chip g${r.status==='reading'?'':' on'}" data-st="done">✅ 다 읽음</button></div><div class="row" id="rpgr"${r.status==='reading'?'':' style="display:none"'}><input type="number" id="rpg" inputmode="numeric" placeholder="몇 쪽까지 (선택)" value="${r.status==='reading'&&r.page?r.page:''}"><span>쪽</span></div><div class="row cnt"><b>읽은 횟수</b><button class="pill" id="cm">－</button><b id="cn">${r.log.filter(l=>!l.part).length}</b><button class="pill" id="cp">＋</button></div><button class="btn" id="stsave">저장</button></div>`}
  ${isFo(r)?'<button class="btn" id="again">＋ 쪽수 기록하기</button>':''}
  <button class="btn sub" id="mv">닫기</button>`);
  $('#sheet').classList.add('cmp');
@@ -693,7 +710,13 @@ function openRec(r){
  if($('#again'))$('#again').onclick=()=>focusEntry(r);
  let st=r.status==='reading'?'reading':'done';
  $('#sheet').querySelectorAll('[data-st]').forEach(c=>c.onclick=()=>{st=c.dataset.st;$('#sheet').querySelectorAll('[data-st]').forEach(x=>x.classList.toggle('on',x===c));$('#rpgr').style.display=st==='reading'?'':'none'});
- if($('#stsave'))$('#stsave').onclick=()=>{const pg=+$('#rpg').value||0,want=st;
+ const cur=r.log.filter(l=>!l.part).length;let cnt=cur;
+ if($('#cm')){$('#cm').onclick=()=>{cnt=Math.max(0,cnt-1);$('#cn').textContent=cnt};$('#cp').onclick=()=>{cnt++;$('#cn').textContent=cnt}}
+ if($('#stsave'))$('#stsave').onclick=()=>{const pg=+$('#rpg').value||0,want=st,was=r.status==='reading'?'reading':'done';
+  if(cnt!==cur){
+   if($('#bnote').value.trim()!==noteOf(r,noteDay(r)))$('#nsave').onclick();
+   if(want!==was||(want==='reading'&&pg&&pg!==r.page))saveProgress(r,want,pg);
+   setCount(r,want==='done'?Math.max(1,cnt):cnt);closeSheet();return toast('저장했어요')}
   if($('#bnote').value.trim()!==noteOf(r,noteDay(r)))$('#nsave').onclick();
   saveProgress(r,want,pg);closeSheet();toast(want==='reading'?`읽는 중${pg?` · ${pg}쪽까지`:''}으로 저장했어요`:'다 읽음으로 저장했어요')};
  if($('#mv'))$('#mv').onclick=closeSheet;
@@ -997,7 +1020,7 @@ async function syncListen(){if(!hasPw()||listenBusy)return;listenBusy=true;
     if(sent[k]!==value){await postS('daySave',{child:kid.name,date:d,field:'x|흘려듣기목록',value});sent[k]=value;localStorage.setItem('bbs:lsent',JSON.stringify(sent))}
     R.forEach(r=>r.log.forEach(l=>{if(l.d===d)delete l.up}));try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}}}
  catch(e){}finally{listenBusy=false}}
-function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();sendTimes();sendNotes()},1500)}
+function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();sendTimes();sendNotes();sendRemoves()},1500)}
 
 render();syncSoon();origRun();sendTimes();sendNotes();
 /* 새 버전이 올라와 있으면 스스로 다시 열기 (앱을 안 껐다 켜도 최신 화면) */
