@@ -167,7 +167,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223u';
+const BUILD='1223v';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -382,7 +382,7 @@ function renderShelf(){
   if(!showAll)L.sort((a,b)=>(a.added||'').localeCompare(b.added||''));
   const icon={ko:'📗',en:'🔤',focus:'🎧',listen:'🎬'}[k];
   const mon=k==='ko'||k==='en';
-  h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]} <small>${L.length}권</small> <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
+  h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]}${k==='ko'||k==='en'?` <small>${L.length}권</small>`:''} <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
     return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  h+=`<div class="tag">✏️ ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
