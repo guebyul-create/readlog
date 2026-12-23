@@ -2727,7 +2727,7 @@ function openShelf() {
     document.body.appendChild(o);
     $('#shelfBack').onclick = () => { o.style.display = 'none'; $('#shelfFr').src = 'about:blank'; };
   }
-  o.style.display = 'flex'; $('#shelfFr').src = 'shelf.html?k=' + encodeURIComponent(st.child);
+  o.style.display = 'flex'; $('#shelfFr').src = 'shelf.html?k=' + encodeURIComponent(st.child) + '&t=' + Date.now();
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.t === '책장') return openShelf(); st.type = b.dataset.t; LS.set('type', st.type); render(); load(); });
 $('#recDate').addEventListener('change', bumpIdle);
