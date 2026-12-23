@@ -170,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223zc';
+const BUILD='1223zd';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -981,6 +981,12 @@ async function syncListen(){if(!hasPw()||listenBusy)return;listenBusy=true;
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(()=>{syncBooks();syncListen();sendTimes();sendNotes()},1500)}
 
 render();syncSoon();origRun();sendTimes();sendNotes();
+/* 새 버전이 올라와 있으면 스스로 다시 열기 (앱을 안 껐다 켜도 최신 화면) */
+async function checkNew(){if(!location.protocol.startsWith('http')||$('#dim.on')||$('#scan.on')||(document.activeElement&&/TEXTAREA|INPUT/.test(document.activeElement.tagName)))return;
+ try{const t=await(await fetch(location.pathname+'?_='+Date.now(),{cache:'no-store'})).text(),m=t.match(/const BUILD='([^']+)'/);
+  if(!m||m[1]===BUILD||sessionStorage.getItem('bbs:reloaded')===m[1])return;sessionStorage.setItem('bbs:reloaded',m[1]);
+  const u=new URL(location.href);u.searchParams.set('v',m[1]);location.replace(u)}catch(e){}}
+checkNew();document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkNew()});
 // 12월 기록 불러오기: 처음 열 때 한 번, shelf-data.json 의 기록을 책장에 합쳐 넣어요 (이미 있는 책은 그대로 둠)
 (async()=>{try{
  const done=JSON.parse(localStorage.getItem('bbs:seeds')||'[]');
