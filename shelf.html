@@ -132,11 +132,20 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
 .pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 .tmb{font-size:11.5px;font-weight:700;background:#fff;border-radius:10px;padding:3px 9px;margin:0 2px;color:inherit}
+#bDay{font-weight:800;font-size:17px;color:var(--ink);padding:6px 14px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px #0001}
+#bDay.past{background:#fde8c8;color:#9a5a00}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal i{font-style:normal;font-size:12px;color:var(--sub);padding:4px 0}
+.cal button{height:48px;border-radius:10px;background:var(--card);font-weight:700;font-size:14px;line-height:1.2;border:2px solid transparent}
+.cal button small{display:block;height:13px;font-size:10px;color:#3f8f55;font-weight:700}
+.cal button.td{border-color:#9a9272}.cal button.on{background:#f6dbe5;border-color:#c0507a}
+.cal button:disabled{opacity:.3}
+.calh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 </style>
 <script async src="https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.7/dist/iife/reader/index.js"></script>
 </head>
 <body>
-<header style="justify-content:flex-end"><button class="ib" id="bSet" aria-label="설정">⚙️</button></header>
+<header style="justify-content:space-between"><button id="bDay" aria-label="날짜 고르기"></button><button class="ib" id="bSet" aria-label="설정">⚙️</button></header>
 <main id="main"><p style="padding:30px;text-align:center;color:#7a8070">불러오는 중…</p></main>
 <button class="fab" id="bScan" aria-label="책 스캔"><svg width="28" height="18" viewBox="0 0 28 18" fill="currentColor" aria-hidden="true"><rect x="0" width="2" height="18"/><rect x="3.5" width="1" height="18"/><rect x="6" width="3" height="18"/><rect x="10.5" width="1" height="18"/><rect x="13" width="2" height="18"/><rect x="16.5" width="1" height="18"/><rect x="19" width="3" height="18"/><rect x="23.5" width="1" height="18"/><rect x="26" width="2" height="18"/></svg></button>
 <nav><button data-t="shelf" class="on"><span>내 책장</span></button><button data-t="report"><span>독서 리포트</span></button></nav>
@@ -155,7 +164,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223k';
+const BUILD='1223l';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -176,6 +185,9 @@ function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.recs)r
  return{v:1,kids:[{id:'k1',name:'영인'},{id:'k2',name:'제인'}],cur:'k1',recs:[]}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('저장 공간이 부족해요')}syncSoon()}
 const today=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+let pick=null;               // 달력에서 고른 지난 날짜 (없으면 오늘)
+const day=()=>pick||today();
+const md=d=>+d.slice(5,7)+'/'+ +d.slice(8);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const mine=()=>db.recs.filter(r=>r.kid===db.cur);
 const isFo=r=>r.shelf==='focus';
@@ -260,7 +272,7 @@ async function searchTitle(q){const out=[];
 
 /* ============ 화면: 내 책장 ============ */
 let tab='shelf',filter='all',editing=false,showAll=false;
-const readToday=r=>r.log.some(l=>l.d===today());
+const readToday=r=>r.log.some(l=>l.d===day());
 const COL={ko:'#3f8f55',en:'#ee8a1f',focus:'#8a5cc8',listen:'#e0568f'};
 function cover(r,cls='cv'){const h=[...(r.title||'?')].reduce((a,c)=>a+c.charCodeAt(0),0)%360;
  const ph=`<div class="ph" style="background:hsl(${h} 38% 52%)">${esc(r.title||'?')}</div>`;
@@ -297,13 +309,26 @@ function stats(){const R=mine(),ym=today().slice(0,7);
  const fl=R.filter(isFo).flatMap(r=>r.log),pgOf=l=>l.to?Math.max(0,l.to-(l.from||1)+1):0;
  const foHasPg=fl.some(l=>l.to),foPT=fl.filter(l=>l.d===today()).reduce((a,l)=>a+pgOf(l),0),foPM=fl.filter(l=>monthKey(l.d)===ym).reduce((a,l)=>a+pgOf(l),0);
  const minAvg=f=>{const ev=R.filter(f).flatMap(r=>r.log.filter(l=>l.min).map(l=>({d:l.d,m:l.min})));if(!ev.length)return 0;const first=ev.map(e=>e.d).sort()[0];return ev.reduce((a,e)=>a+e.m,0)/Math.max(1,dayDiff(first,today())+1)};
- const minT=f=>R.filter(f).flatMap(r=>r.log).filter(l=>l.d===today()).reduce((a,l)=>a+(l.min||0),0);
+ const minT=f=>R.filter(f).flatMap(r=>r.log).filter(l=>l.d===day()).reduce((a,l)=>a+(l.min||0),0);
  const foAvg=minAvg(isFo),liAvg=minAvg(r=>r.shelf==='listen'),foTd=minT(isFo),liTd=minT(r=>r.shelf==='listen');
- const td=today(),koT=readEvents('ko').filter(e=>e.d===td).length,enT=readEvents('en').filter(e=>e.d===td).length;
+ const td=day(),koT=readEvents('ko').filter(e=>e.d===td).length,enT=readEvents('en').filter(e=>e.d===td).length;
  const mv=readEvents('month'),koM=mv.filter(e=>e.r.shelf==='ko').length,enM=mv.filter(e=>e.r.shelf==='en').length;
  const gk=Math.max(1,Math.round(koAvg)),ge=Math.max(1,Math.round(enAvg));
  return{thisMonth:monthN,koN,enN,koAvg,enAvg,koT,enT,koM,enM,gk,ge,foAvg,liAvg,foTd,liTd,foHasPg,foPT,foPM,foMin,liMin,total:reads.length}}
+function paintDay(){const b=$('#bDay');b.textContent=`📅 ${shortD(day())}${pick?'':' · 오늘'} ▾`;b.classList.toggle('past',!!pick)}
+function setDay(d){pick=d&&d<today()?d:null;closeSheet();render();scrollTo(0,0)}
+function openCal(ym){ym=ym||day().slice(0,7);const td=today(),[y,m]=ym.split('-').map(Number);
+ const first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),n=new Date(Date.UTC(y,m,0)).getUTCDate();
+ const move=k=>new Date(Date.UTC(y,m-1+k,1)).toISOString().slice(0,7);
+ const books={},other={};mine().forEach(r=>r.log.forEach(l=>{if(l.mom)return;if(isTime(r))other[l.d]=1;else(books[l.d]=books[l.d]||new Set).add(r.id)}));
+ let g=[...'일월화수목금토'].map(w=>`<i>${w}</i>`).join('')+'<span></span>'.repeat(first);
+ for(let i=1;i<=n;i++){const d=ym+'-'+String(i).padStart(2,'0');g+=`<button data-d="${d}" class="${d===td?'td':''}${d===day()?' on':''}"${d>td?' disabled':''}>${i}<small>${books[d]?books[d].size+'권':other[d]?'●':''}</small></button>`}
+ openSheet(`<h3>📅 ${esc(kidName(db.cur))} 날짜 고르기</h3><div class="calh"><button class="pill" id="cp">‹ 이전</button><b>${y}년 ${m}월</b><button class="pill" id="cn"${ym>=td.slice(0,7)?' disabled style="opacity:.3"':''}>다음 ›</button></div><div class="cal">${g}</div><button class="btn" id="ct">오늘로</button><button class="btn sub" id="cx">닫기</button>`);
+ $('#cp').onclick=()=>openCal(move(-1));$('#cn').onclick=()=>openCal(move(1));$('#ct').onclick=()=>setDay(null);$('#cx').onclick=closeSheet;
+ $('#sheet').querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>setDay(b.dataset.d))}
+$('#bDay').onclick=()=>openCal();
 function renderShelf(){
+ paintDay();
  const S=stats(),R=mine();
  const cntOf=k=>db.recs.filter(r=>r.kid===k.id&&!isTime(r)&&r.status==='done').length;
  const kids=db.kids.map(k=>`<button class="kid${k.id===db.cur?' on':''}" data-k="${k.id}">${esc(k.name)} <small style="font-weight:500;opacity:.85">${cntOf(k)}권</small></button>`).join('')+'<button class="kid add" id="kAdd">+</button>';
@@ -317,10 +342,10 @@ function renderShelf(){
   const mon=k==='ko'||k==='en';
   h+=`<div class="tag ${k}"${mon?` data-mon="${k}" role="button" tabindex="0" style="cursor:pointer"`:''}>${icon} ${SH[k]} <small>${L.length}권</small>${mon?` <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 월별 보기 ›</small>`:''}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
-    return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
+    return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  const RD=R.filter(r=>r.status==='reading'&&(r.shelf==='ko'||r.shelf==='en')).sort((a,b)=>((lastOf(b.log)||{d:''}).d).localeCompare((lastOf(a.log)||{d:''}).d));
  h+=`<div class="tag">📖 읽는중 <small>${RD.length}권</small></div><div class="shelf">`+(RD.length?RD.map(r=>{const pg=r.pages?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;return `<button class="bk ${r.shelf}" data-id="${r.id}">${cover(r)}<div class="t">${esc(r.title)}</div><div class="prog"><i style="width:${pg||8}%"></i></div></button>`}).join(''):'<div class="empty">읽고 있는 책이 없어요</div>')+'</div>';
- h+=`<div class="tag">📸 오늘기록</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden><div id="ost" style="padding:0 16px;font-size:12px;color:#8a9080"></div>`;
+ h+=`<div class="tag">📸 ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="pics" id="pics"><button class="padd" id="padd" aria-label="사진 올리기">＋</button></div><input type="file" id="pin" accept="image/*" multiple hidden><div id="ost" style="padding:0 16px;font-size:12px;color:#8a9080"></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindPics();
  $('#main').querySelectorAll('.ring[data-sh]').forEach(b=>b.onclick=()=>{const k=b.dataset.sh;if(k==='ko'||k==='en')return startScan(k);if(k==='month')return openList(k);if(k==='focus')return openFocus();if(k==='listen')return videoSheet();});
@@ -384,12 +409,12 @@ function focusEntry(r){
  openSheet(`<h3>🎧 「${esc(r.title)}」 기록</h3>
  <div class="row"><input type="number" id="fs" inputmode="numeric" placeholder="시작 쪽" value="${lt?lt+1:1}"><span>~</span><input type="number" id="fe" inputmode="numeric" placeholder="끝 쪽 (어디까지?)"></div>
  <div class="row"><input type="number" id="fm" inputmode="numeric" placeholder="들은 시간(분) — 꼭 적어 주세요"></div>
- <div class="row"><input type="date" id="fd" value="${today()}"></div>
+ <div class="row"><input type="date" id="fd" value="${day()}" max="${today()}"></div>
  <button class="btn" id="fok">저장</button><button class="btn sub" id="fcn">닫기</button>`);
  $('#fcn').onclick=openFocus;
  $('#fok').onclick=()=>{const from=+$('#fs').value||(lt+1),to=+$('#fe').value;if(!to)return toast('끝 쪽을 적어 주세요');if(to<from)return toast('끝 쪽이 시작 쪽보다 작아요');
   if(!+$('#fm').value)return toast('들은 시간(분)을 적어 주세요');
-  const min=$('#fm').value?+$('#fm').value:null,d=$('#fd').value||today();
+  const min=$('#fm').value?+$('#fm').value:null,d=$('#fd').value||day();
   r.log.push({d,min,from,to});r.log.sort((a,b)=>a.d.localeCompare(b.d));r.page=to;r.status='done';save();render();toast(`${to}쪽까지 저장했어요`);openFocus()}}
 function addKid(){const n=prompt('아이 이름');if(!n||!n.trim())return;const id='k'+uid();db.kids.push({id,name:n.trim()});db.cur=id;save();render()}
 function delRec(r){if(!confirm(`「${r.title}」을(를) 책장에서 뺄까요?`))return;db.recs=db.recs.filter(x=>x!==r);save();render();toast('뺐어요')}
@@ -545,7 +570,7 @@ function bookSheet(isbn,b,fromScan,kidInit,shelfInit){
     ${mode==='reading'?`<div class="row"><input type="number" id="pg" inputmode="numeric" placeholder="어디까지 읽었나요? (쪽)"></div>`:''}`}
   <div id="serBox"></div>
 
-  <div class="row"><input type="date" id="dt" value="${today()}"></div>
+  <div class="row"><input type="date" id="dt" value="${day()}" max="${today()}"></div>
   <button class="btn" id="ok">${shelf==='focus'?(ex?'이어서 기록하기':'기록하기'):(mode==='reading'?'읽는 중':mode==='mom'?'엄마책':'읽음')}</button>
   <button class="btn sub" id="cancel">닫기</button>`);
   $('#sheet').querySelectorAll('.chip[data-s]').forEach(c=>c.onclick=()=>{shelf=c.dataset.s;paint()});
@@ -564,15 +589,15 @@ function bookSheet(isbn,b,fromScan,kidInit,shelfInit){
    if(shelf==='focus'&&!fTo)return toast('끝 쪽(어디까지 들었는지)을 적어 주세요');
    if(shelf==='focus'&&!min)return toast('들은 시간(분)을 적어 주세요');
    if(shelf==='focus'&&fTo<fFrom)return toast('끝 쪽이 시작 쪽보다 작아요');
-   const d=$('#dt').value||today();
+   const d=$('#dt').value||day();
    const saved=[];
    kids.forEach(kid=>{
    let r=findEx(shelf==='focus'?1:0,kid);
    if(!r){r={id:uid(),kid,isbn:isbn||'',title,authors:b2.authors||[],publisher:b2.publisher||'',pages:b2.pages||0,cover:b2.cover||'',description:b2.description||'',category:b2.category||'',shelf,status:'done',page:0,series:b2._series||b2.series||'',log:[],added:new Date().toISOString()};db.recs.push(r)}
    else{if(b2.cover&&b2.cover.startsWith('data:'))r.cover=b2.cover;if(!r.series&&(b2._series||b2.series))r.series=b2._series||b2.series}
    if(shelf==='focus'){r.status='done';r.log.push({d,min,from:fFrom,to:fTo});r.page=fTo}
-   else if(mode==='done'||mode==='mom'){r.status='done';if(!r.log.some(l=>l.d===d&&!l.part&&!!l.mom===(mode==='mom')))r.log.push(mode==='mom'?{d,min,mom:1}:{d,min});r.page=0}
-   else{r.status='reading';r.page=+($('#pg')&&$('#pg').value)||0;if(min||!r.log.some(l=>l.d===d))r.log.push({d,min,part:1})}
+   else if(mode==='done'||mode==='mom'){r.status='done';if(!r.log.some(l=>l.d===d&&!l.part&&!!l.mom===(mode==='mom')))r.log.push(mode==='mom'?{d,min,mom:1}:{d,min,up:1});r.page=0}
+   else{if(!r.log.some(l=>l.d>d&&!l.part)){r.status='reading';r.page=+($('#pg')&&$('#pg').value)||0}if(min||!r.log.some(l=>l.d===d))r.log.push({d,min,part:1,up:1})}
    saved.push(r)});
    const who=kids.map(kidName).join('·');
    save();render();dim.classList.remove('on');toast(shelf==='focus'?`${who} · ${fTo}쪽까지 저장했어요`:`${who} · ${mode==='reading'?'읽는 중':mode==='mom'?'엄마책':'읽음'}으로 저장했어요`);
@@ -622,7 +647,7 @@ function videoSheet(pre){
   ${v.title||v.cover?`<div class="bi" style="margin-top:12px">${v.cover?`<img src="${esc(v.cover)}" alt="" style="width:92px;height:126px;object-fit:cover" referrerpolicy="no-referrer">`:''}<div style="min-width:0"><h4>${esc(v.title)}</h4><p>${esc(v.channel)}</p></div></div>`:''}
   <div class="row"><input type="text" id="vt" placeholder="영상 이름" value="${esc(v.title)}"></div>
   <div class="row"><input type="number" id="vm" inputmode="numeric" placeholder="본 시간(분) — 꼭 적어 주세요"></div>
-  <div class="row"><input type="date" id="vd" value="${today()}"></div>
+  <div class="row"><input type="date" id="vd" value="${day()}" max="${today()}"></div>
   <button class="btn" id="vok">기록하기</button><button class="btn sub" id="vcl">닫기</button>`);
   $('#vcl').onclick=closeSheet;
   $('#vnv').onclick=()=>{const q=($('#vt').value||$('#vq').value||v.title||'').trim();window.open('https://search.naver.com/search.naver?where=image&query='+encodeURIComponent(q?q+' 포스터':'포스터'),'_blank')};
@@ -637,7 +662,7 @@ function videoSheet(pre){
   $('#vg').onclick=go;$('#vq').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
   $('#vok').onclick=()=>{const title=$('#vt').value.trim(),min=+$('#vm').value;
    if(!title)return toast('영상 이름을 적어 주세요');if(!min)return toast('본 시간(분)을 적어 주세요');
-   const d=$('#vd').value||today(),key=title.toLowerCase();
+   const d=$('#vd').value||day(),key=title.toLowerCase();
    let r=db.recs.find(x=>x.kid===db.cur&&x.shelf==='listen'&&((v.yt&&x.yt===v.yt)||x.title.toLowerCase()===key));
    if(!r){r={id:uid(),kid:db.cur,isbn:'',title,authors:[],publisher:v.channel||'',pages:0,cover:v.cover||'',description:'',category:'영상',shelf:'listen',status:'done',page:0,yt:v.yt||'',log:[],added:new Date().toISOString()};db.recs.push(r)}
    else if(!r.cover&&v.cover)r.cover=v.cover;
@@ -765,12 +790,12 @@ function shrinkPic(file){return new Promise((res,rej)=>{const img=new Image(),ur
 const picMem=(()=>{try{return JSON.parse(localStorage.getItem('bbs:th'))||{}}catch(e){return {}}})(),dayPicIds={},pending={};
 function keepThumbs(){try{localStorage.setItem('bbs:th',JSON.stringify(Object.fromEntries(Object.entries(picMem).filter(([k,v])=>v.length<60000).slice(-60))))}catch(e){}}
 async function picSrc(id){if(!picMem[id]){const j=await api('photoGet',{id});picMem[id]=`data:${j.mime||'image/jpeg'};base64,${j.data}`;keepThumbs()}return picMem[id]}
-function paintPics(key){const box=$('#pics');if(!box||key!==kidName(db.cur)+'|'+today())return;
+function paintPics(key){const box=$('#pics');if(!box||key!==kidName(db.cur)+'|'+day())return;
  box.querySelectorAll('.pth').forEach(x=>x.remove());
  (dayPicIds[key]||[]).forEach(id=>{const im=document.createElement('img');im.className='pth';im.alt='';if(picMem[id])im.src=picMem[id];else picSrc(id).then(u=>im.src=u).catch(()=>{});
   im.onclick=()=>openPic(id,key);box.insertBefore(im,$('#padd'))});
  (pending[key]||[]).forEach(u=>{const im=document.createElement('img');im.className='pth up';im.alt='';im.src=u;box.insertBefore(im,$('#padd'))});paintOrig()}
-async function loadPics(){if(!hasPw())return;const child=kidName(db.cur),date=today(),key=child+'|'+date;paintPics(key);
+async function loadPics(){if(!hasPw())return;const child=kidName(db.cur),date=day(),key=child+'|'+date;paintPics(key);
  try{const kid=db.cur;const j=await api('day',{child,date});takeTimes(kid,date,j.fields||{});dayPicIds[key]=((j.photos&&j.photos[DAY_SEC])||[]).map(x=>typeof x==='string'?x:x.id);paintPics(key)}catch(e){}}
 function openPic(id,key){const [child,date]=key.split('|');
  openSheet(`<img id="pbig" src="${picMem[id]||''}" alt="" style="cursor:pointer;display:block;width:min(100%,280px);margin:0 auto;border-radius:12px"><button class="btn sub" id="pdel">사진 지우기</button>`);
@@ -807,7 +832,7 @@ async function origRun(){if(origBusy)return;origBusy=true;origErr='';
  origBusy=false;paintOrig()}
 /* 한글책·영어책 읽은 시간: 기존 하루기록과 같은 칸(korTime·engTime)에 저장 */
 const TM_F={ko:'korTime',en:'engTime'};
-const tmKey=(k,kid,date)=>(kid||db.cur)+'|'+(date||today())+'|'+k;
+const tmKey=(k,kid,date)=>(kid||db.cur)+'|'+(date||day())+'|'+k;
 const minTxt=m=>(m>=60?Math.floor(m/60)+'시간'+(m%60?' ':''):'')+(m%60?m%60+'분':'');
 function tmLabel(k){const t=(db.tm||{})[tmKey(k)];return t&&t.m?minTxt(t.m):'시간'}
 async function sendTimes(){if(!hasPw())return;for(const[key,t]of Object.entries(db.tm||{})){if(!t.dirty)continue;const[kid,date,k]=key.split('|'),m=t.m;
@@ -815,7 +840,7 @@ async function sendTimes(){if(!hasPw())return;for(const[key,t]of Object.entries(
 function takeTimes(kid,date,f){let ch=false;db.tm=db.tm||{};for(const k in TM_F){const key=tmKey(k,kid,date),t=db.tm[key],m=+f[TM_F[k]]||0;
  if((t&&t.dirty)||(t?t.m:0)===m)continue;db.tm[key]={m};ch=true}if(ch){save();render()}}
 function openTime(k){const key=tmKey(k),cur=((db.tm||{})[key]||{}).m||'';
- openSheet(`<h3>⏱ ${esc(kidName(db.cur))} ${SH[k]} 읽은 시간</h3><div class="row"><input type="number" id="tmv" inputmode="numeric" placeholder="분" value="${cur}"><span>분</span></div>
+ openSheet(`<h3>⏱ ${esc(kidName(db.cur))} ${SH[k]} 읽은 시간${pick?' · '+md(pick):''}</h3><div class="row"><input type="number" id="tmv" inputmode="numeric" placeholder="분" value="${cur}"><span>분</span></div>
  <div class="chips">${[10,20,30,40,60,90].map(m=>`<button class="chip g" data-q="${m}">${minTxt(m)}</button>`).join('')}</div>
  <button class="btn" id="tmok">저장</button><button class="btn sub" id="tmx">닫기</button>`);
  $('#sheet').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#tmv').value=b.dataset.q});
@@ -824,7 +849,7 @@ function openTime(k){const key=tmKey(k),cur=((db.tm||{})[key]||{}).m||'';
 function bindPics(){
  $('#padd').onclick=()=>{if(!hasPw())return toast('첫 화면 설정에서 비밀번호를 먼저 넣어 주세요');$('#pin').click()};
  $('#pin').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
-  const child=kidName(db.cur),date=today(),key=child+'|'+date,items=[];
+  const child=kidName(db.cur),date=day(),key=child+'|'+date,items=[];
   for(const f of files){try{const url=await shrinkPic(f);items.push({f,url:'data:image/jpeg;base64,'+url});(pending[key]=pending[key]||[]).push(items[items.length-1].url);paintPics(key)}catch(err){}}
   let ok=0;
   for(const it of items){
@@ -840,15 +865,18 @@ const tNorm=t=>String(t||'').toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
 async function syncBooks(){if(!hasPw())return;if(syncing){syncAgain=true;return}syncing=true;
  try{const date=today(),sent=JSON.parse(localStorage.getItem('bbs:sent')||'{}');Object.keys(sent).forEach(k=>{if(k.split('|')[1]!==date)delete sent[k]});
   for(const kid of db.kids){const child=kid.name;
-   const list=db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en')&&r.log.some(l=>l.d===date&&!l.mom)).map(r=>({r,k:[child,date,r.isbn||tNorm(r.title)].join('|')})).filter(x=>!sent[x.k]);
-   if(!list.length)continue;
-   const j=await api('day',{child,date}),have=Object.values(j.books||{}).flat();
-   for(const{r,k}of list){const type=r.shelf==='en'?'영어책':'한글책';
-    if(!have.some(b=>(r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title))){
-     const cv=r.cover&&!r.cover.startsWith('data:')?r.cover:'';
-     const a=await postS('add',{isbn:r.isbn||'',child,date,type,book:{title:r.title,author:(r.authors||[]).join(', '),publisher:r.publisher||'',series:r.series||'',cover:cv,level:'',field:'',type}});
-     if(r.status==='reading'&&a.record)await postS('update',{id:a.record.id,fields:{status:'읽는 중'}})}
-    sent[k]=1;localStorage.setItem('bbs:sent',JSON.stringify(sent))}}
+   const todo={};db.recs.filter(r=>r.kid===kid.id&&(r.shelf==='ko'||r.shelf==='en')).forEach(r=>r.log.forEach(l=>{if(!l.mom&&(l.d===date||l.up))(todo[l.d]=todo[l.d]||new Set).add(r)}));
+   for(const d in todo){
+    const done=r=>{let ch=false;r.log.forEach(l=>{if(l.d===d&&l.up){delete l.up;ch=true}});if(ch)try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}};
+    const list=[...todo[d]].map(r=>({r,k:[child,d,r.isbn||tNorm(r.title)].join('|')}));list.filter(x=>sent[x.k]).forEach(x=>done(x.r));
+    const rest=list.filter(x=>!sent[x.k]);if(!rest.length)continue;
+    const j=await api('day',{child,date:d}),have=Object.values(j.books||{}).flat();
+    for(const{r,k}of rest){const type=r.shelf==='en'?'영어책':'한글책';
+     if(!have.some(b=>(r.isbn&&b.isbn===r.isbn)||tNorm(b.title)===tNorm(r.title))){
+      const cv=r.cover&&!r.cover.startsWith('data:')?r.cover:'';
+      const a=await postS('add',{isbn:r.isbn||'',child,date:d,type,book:{title:r.title,author:(r.authors||[]).join(', '),publisher:r.publisher||'',series:r.series||'',cover:cv,level:'',field:'',type}});
+      if(r.status==='reading'&&a.record)await postS('update',{id:a.record.id,fields:{status:'읽는 중'}})}
+     sent[k]=1;localStorage.setItem('bbs:sent',JSON.stringify(sent));done(r)}}}
  }catch(e){}finally{syncing=false;if(syncAgain){syncAgain=false;syncBooks()}}}
 function syncSoon(){clearTimeout(syncT);syncT=setTimeout(syncBooks,1500)}
 
