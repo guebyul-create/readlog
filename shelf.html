@@ -133,6 +133,8 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 .fab{width:56px;height:40px;min-width:0;padding:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:0}
 .trow{display:flex;align-items:center;gap:6px;margin:14px 0 8px}.trow .tag{margin:0;min-width:0;white-space:nowrap}.rdk{margin-left:auto;flex:none;white-space:nowrap;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 4px #0001}
 .bcode{width:74px;height:40px;fill:currentColor;vertical-align:middle;margin-right:10px;background:#fff;color:#111;border-radius:5px;padding:3px 2px}
+.chips.one{flex-wrap:nowrap!important;gap:6px!important}.chips.one .chip{flex:1 1 0;min-width:0;padding-left:0!important;padding-right:0!important;white-space:nowrap;font-size:13px;text-align:center}
+.bk .nt{font-size:11px;color:#1a56db;line-height:1.3;max-width:96px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
 .note{padding:6px 16px 12px}.note textarea,#ned,#bnote,#fnote{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #d8dccd;border-radius:12px;background:#fff;color:#222}.nl{display:block;width:100%;text-align:left;margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:0 1px 4px #0001;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
 .pics{display:flex;flex-wrap:wrap;gap:8px;padding:6px 16px 12px}.pth.up{opacity:.5}.pth,.padd{width:72px;height:72px;border-radius:12px;object-fit:cover;background:#fff}.padd{border:2px dashed #c3c8b8;font-size:28px;color:#8a9080}
 .tmb{font-size:11.5px;font-weight:700;background:#fff;border-radius:10px;padding:3px 9px;margin:0 2px;color:inherit}
@@ -168,7 +170,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223z';
+const BUILD='1223za';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -293,7 +295,7 @@ function minOf(k){const t=(db.tm||{})[tmKey(k)];if(t&&(t.m>0||t.set))return t.m;
 function openDay(k){const L=mine().filter(r=>r.shelf===k&&readToday(r)),m=minOf(k),book=k==='ko'||k==='en';
  openSheet(`<h3>${ICON[k]} ${esc(kidName(db.cur))} ${SH[k]} · ${pick?md(pick):'오늘'}</h3><div class="avg">${book?`<b>${L.length}권</b> · `:''}<b>${m}분</b> / 목표 ${GOALM[k]}분</div>
  <div class="lg">${L.length?L.map(r=>`<button class="lrow cv2" data-id="${r.id}">${cover(r,'')}<div><b>${esc(r.title)}</b><small>${esc((r.authors||[]).join(', ')||r.publisher||'')}</small>${noteOf(r,day())?`<small style="color:#1a56db">${esc(noteOf(r,day()))}</small>`:''}</div></button>`).join(''):'<div class="empty">아직 없어요</div>'}</div>
- <button class="btn" id="dadd">${k==='listen'?'🎬 영상 넣기':BARCODE+'바코드 찍기'}</button><div class="row"><input type="number" id="dmv" inputmode="numeric" value="${m||''}" placeholder="${k==='ko'||k==='en'?'읽은':'들은'} 시간"><span>분</span><button class="pill" id="dms">저장</button></div><div class="chips">${[5,10,20,30,60].map(x=>`<button class="chip g" data-dq="${x}">＋${minTxt(x)}</button>`).join('')}<button class="chip" id="dm0">지우기</button></div>${k==='focus'?'<button class="btn sub" id="dpg">📖 쪽수 기록</button>':''}<button class="btn sub" id="dx">닫기</button>`);
+ <button class="btn" id="dadd">${k==='listen'?'🎬 영상 넣기':BARCODE+'바코드 찍기'}</button><div class="row"><input type="number" id="dmv" inputmode="numeric" value="${m||''}" placeholder="${k==='ko'||k==='en'?'읽은':'들은'} 시간"><span>분</span><button class="pill" id="dms">저장</button></div><div class="chips one">${[5,10,30,60].map(x=>`<button class="chip g" data-dq="${x}">＋${minTxt(x)}</button>`).join('')}<button class="chip" id="dm0">지우기</button></div>${k==='focus'?'<button class="btn sub" id="dpg">📖 쪽수 기록</button>':''}<button class="btn sub" id="dx">닫기</button>`);
  $('#dadd').onclick=()=>{if(k==='listen')return videoSheet();closeSheet();startScan(k)};
  $('#sheet').querySelectorAll('[data-dq]').forEach(b=>b.onclick=()=>{$('#dmv').value=(+$('#dmv').value||0)+ +b.dataset.dq});$('#dm0').onclick=()=>{$('#dmv').value=''};
  $('#dms').onclick=()=>{db.tm=db.tm||{};db.tm[tmKey(k)]={m:Math.max(0,Math.round(+$('#dmv').value||0)),dirty:1,set:1};save();render();sendTimes();openDay(k);toast('시간을 저장했어요')};if($('#dpg'))$('#dpg').onclick=openFocus;$('#dx').onclick=closeSheet;
@@ -390,7 +392,7 @@ function renderShelf(){
   const mon=k==='ko'||k==='en';
   h+=`<div class="trow"><div class="tag ${k}" data-wk="${k}" role="button" tabindex="0" style="cursor:pointer">${icon} ${SH[k]}${k==='ko'||k==='en'?` <small>${L.length}권</small>`:''} <button class="tmb" data-tm="${k}">⏱ ${tmLabel(k)}</button> <small>· 일주일 보기 ›</small></div>${k==='listen'?'':`<button class="rdk" data-rdk="${k}">📖 읽는중 ${readingList(k).length}</button>`}</div><div class="shelf${filter!=='all'?' wrap':''}${editing?' edit':''}">`+
    (L.length?L.map((r,i)=>{const pg=r.pages&&r.status==='reading'?Math.min(100,Math.round((r.page||0)/r.pages*100)):0;
-    return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
+    return `<button class="bk ${k}" data-id="${r.id}">${!showAll&&k!=='listen'?`<span class="no">${i+1}</span>`:''}${cover(r)}${k==='listen'&&times(r)?`<span class="n">${times(r)}</span>`:''}<div class="t">${esc(r.title)}</div>${noteOf(r,noteDay(r))?`<div class="nt">✏️ ${esc(noteOf(r,noteDay(r)))}</div>`:''}${r.status==='reading'?`<div class="prog"><i style="width:${pg||8}%"></i></div>`:''}</button>`}).join(''):`<div class="empty">${showAll?'아직 없어요':pick?'이 날은 아직 없어요':'오늘은 아직 없어요'} · ${k==='listen'?'🎬 영상으로 넣어 보세요':'책 스캔으로 넣어 보세요'}</div>`)+'</div>'}
  h+=`<div class="tag">✏️ ${pick?md(pick)+' 기록':'오늘기록'}</div><div class="note"><textarea id="ntx" rows="3" placeholder="나눈 대화, 생각나는 것을 그때그때 적어요"></textarea><button class="btn" id="nok">남기기</button><div id="nls"></div></div>`;
  $('#main').innerHTML=h+`<p style="text-align:center;color:#b3b8a8;font-size:11px;margin-top:24px">버전 ${BUILD}</p>`;
  bindNotes();
@@ -896,7 +898,7 @@ function takeTimes(kid,date,f){let ch=false;db.tm=db.tm||{};for(const k in TM_F)
  if((t&&t.dirty)||(t?t.m:0)===m||(!m&&(k==='focus'||k==='listen')))continue;db.tm[key]={m};ch=true}if(ch){save();render()}}
 function openTime(k){const key=tmKey(k),cur=((db.tm||{})[key]||{}).m||'';
  openSheet(`<h3>⏱ ${esc(kidName(db.cur))} ${SH[k]} ${k==='ko'||k==='en'?'읽은':'들은'} 시간${pick?' · '+md(pick):''}</h3><div class="row"><input type="number" id="tmv" inputmode="numeric" placeholder="분" value="${cur}"><span>분</span></div>
- <div class="chips">${[5,10,20,30,40,60].map(m=>`<button class="chip g" data-q="${m}">＋${minTxt(m)}</button>`).join('')}<button class="chip" id="tm0">지우기</button></div>
+ <div class="chips one">${[5,10,30,60].map(m=>`<button class="chip g" data-q="${m}">＋${minTxt(m)}</button>`).join('')}<button class="chip" id="tm0">지우기</button></div>
  <button class="btn" id="tmok">저장</button><button class="btn sub" id="tmx">닫기</button>`);
  $('#sheet').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{$('#tmv').value=(+$('#tmv').value||0)+ +b.dataset.q});
  $('#tm0').onclick=()=>{$('#tmv').value=''};
