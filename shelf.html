@@ -154,7 +154,7 @@ input[type=text],input[type=number],input[type=date],input[type=search]{font:inh
 
 <script>
 'use strict';
-const BUILD='1223i';
+const BUILD='1223j';
 const lastOf=a=>a[a.length-1];
 window.addEventListener('error',e=>{const m=document.getElementById('main');if(m&&/불러오는 중/.test(m.textContent))m.innerHTML='<p style="padding:24px;color:#c2483a;word-break:break-all">화면을 못 띄웠어요. 아래 글을 알려 주세요.<br><br>'+String(e.message)+' (줄 '+e.lineno+')</p>'});
 const $=s=>document.querySelector(s);
@@ -771,8 +771,8 @@ function paintPics(key){const box=$('#pics');if(!box||key!==kidName(db.cur)+'|'+
 async function loadPics(){if(!hasPw())return;const child=kidName(db.cur),date=today(),key=child+'|'+date;paintPics(key);
  try{const j=await api('day',{child,date});dayPicIds[key]=((j.photos&&j.photos[DAY_SEC])||[]).map(x=>typeof x==='string'?x:x.id);paintPics(key)}catch(e){}}
 function openPic(id,key){const [child,date]=key.split('|');
- openSheet(`<img src="${picMem[id]||''}" alt="" style="display:block;width:min(100%,280px);margin:0 auto;border-radius:12px"><button class="btn sub" id="pdel">사진 지우기</button><button class="btn sub" id="pcl">닫기</button>`);
- $('#pcl').onclick=closeSheet;
+ openSheet(`<img id="pbig" src="${picMem[id]||''}" alt="" style="cursor:pointer;display:block;width:min(100%,280px);margin:0 auto;border-radius:12px"><button class="btn sub" id="pdel">사진 지우기</button>`);
+ $('#pbig').onclick=closeSheet;
  $('#pdel').onclick=async()=>{if(!confirm('이 사진을 지울까요?'))return;try{await api('photoDel',{child,date,id});dayPicIds[key]=dayPicIds[key].filter(x=>x!==id);closeSheet();paintPics(key)}catch(e){toast('지우지 못했어요')}}}
 /* 원본 사진: 폰에 잠깐 담아 두고 뒤에서 드라이브로 올림 (앱을 닫으면 다음에 열 때 이어서) */
 const ORIG_SEC='x|오늘기록원본';
